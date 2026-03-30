@@ -1,0 +1,8 @@
+{
+  "permission": {
+    "read": {
+      "*": "allow",
+      ".auth_session/*": "deny"
+    }
+  }
+}
