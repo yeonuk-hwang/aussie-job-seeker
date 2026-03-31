@@ -1,28 +1,27 @@
-import { createBrowserContext, checkSeekLoginStatus } from '@job-seeker/core';
+import { scrape } from '@job-seeker/core';
+
+function getUrlsFromArgs(args: string[]): string[] {
+  const urls = args.filter(arg => !arg.startsWith('--'));
+  if (urls.length === 0) {
+    console.log('Usage: bun run src/index.ts <search-url-1> [search-url-2] ...');
+    console.log('Example: bun run src/index.ts "https://www.seek.com.au/software-engineer-jobs/in-All-Australia/remote"');
+    process.exit(1);
+  }
+  return urls;
+}
 
 async function main() {
-  console.log('Checking Seek.com.au login status...\n');
+  const urls = getUrlsFromArgs(process.argv.slice(2));
   
-  const context = await createBrowserContext();
-  const pages = context.pages();
-  const page = pages.length > 0 ? pages[0] : await context.newPage();
-  
-  if (!page) {
-    throw new Error('Failed to get page');
+  for (const url of urls) {
+    console.log(`\n${'='.repeat(80)}`);
+    console.log(`Processing: ${url}`);
+    console.log('='.repeat(80));
+    
+    await scrape(url);
   }
   
-  await page.goto('https://www.seek.com.au/');
-  await page.waitForLoadState('networkidle');
-  
-  const status = await checkSeekLoginStatus(page);
-  
-  if (status.isLoggedIn) {
-    console.log(`✓ Logged in${status.username ? ` as: ${status.username}` : ''}`);
-  } else {
-    console.log('✗ Not logged in');
-  }
-  
-  await context.close();
+  console.log('\n✓ Done!');
 }
 
 main().catch(console.error);

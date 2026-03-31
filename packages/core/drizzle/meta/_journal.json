@@ -1,0 +1,27 @@
+{
+  "version": "7",
+  "dialect": "sqlite",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "6",
+      "when": 1774871271476,
+      "tag": "0000_mighty_tenebrous",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1774874509932,
+      "tag": "0001_noisy_black_queen",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1774948448829,
+      "tag": "0002_dazzling_valeria_richards",
+      "breakpoints": true
+    }
+  ]
+}
