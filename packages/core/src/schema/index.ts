@@ -14,7 +14,46 @@ export const jobs = sqliteTable(
     company_name: text("company_name"),
     position: text("position").notNull(),
     url: text("url").notNull(),
+    
+    // Raw detail from scraping
+    raw_detail: text("raw_detail"),
+    
+    // LLM Analysis Fields
+    company_summary: text("company_summary"),
+    position_summary: text("position_summary"),
+    requirements_summary: text("requirements_summary"),
+    tech_stack: text("tech_stack"), // JSON array stored as string
+    
+    // Location
+    location_suburb: text("location_suburb"),
+    location_city: text("location_city"),
+    
+    // Work type and model
+    work_type: text("work_type", { 
+      enum: ["FULL_TIME", "PART_TIME", "CONTRACT", "CASUAL"] 
+    }),
+    work_model: text("work_model", { 
+      enum: ["ON_SITE", "HYBRID", "FULLY_REMOTE"] 
+    }),
+    
+    // Filtering fields
+    is_filtered: integer("is_filtered", { mode: "boolean" }).default(false),
+    filter_category: text("filter_category", {
+      enum: [
+        "CITIZENSHIP_OR_PR",
+        "REQUIRES_WORKING_RIGHTS", 
+        "SECURITY_CLEARANCE",
+        "LOCATION_MODEL"
+      ]
+    }),
+    filter_explanation: text("filter_explanation"),
+    
+    // Analysis metadata
+    analyzed_at: integer("analyzed_at", { mode: "timestamp" }),
     created_at: integer("created_at", { mode: "timestamp" }).$defaultFn(
+      () => new Date(),
+    ),
+    updated_at: integer("updated_at", { mode: "timestamp" }).$defaultFn(
       () => new Date(),
     ),
   },
@@ -25,25 +64,6 @@ export const jobs = sqliteTable(
     ),
   }),
 );
-
-export const jobAnalysis = sqliteTable("job_analysis", {
-  id: integer("id").primaryKey({ autoIncrement: true }),
-  job_id: integer("job_id")
-    .notNull()
-    .references(() => jobs.id)
-    .unique(),
-  detail: text("detail"),
-  location: text("location"),
-  salary: text("salary"),
-  skills: text("skills"),
-  summary: text("summary"),
-  created_at: integer("created_at", { mode: "timestamp" }).$defaultFn(
-    () => new Date(),
-  ),
-  updated_at: integer("updated_at", { mode: "timestamp" }).$defaultFn(
-    () => new Date(),
-  ),
-});
 
 export const searchUrls = sqliteTable("search_urls", {
   id: integer("id").primaryKey({ autoIncrement: true }),
@@ -95,10 +115,9 @@ export const scrapingProgress = sqliteTable("scraping_progress", {
   ),
 });
 
+// Export types
 export type Job = typeof jobs.$inferSelect;
 export type NewJob = typeof jobs.$inferInsert;
-export type JobAnalysis = typeof jobAnalysis.$inferSelect;
-export type NewJobAnalysis = typeof jobAnalysis.$inferInsert;
 export type SearchUrl = typeof searchUrls.$inferSelect;
 export type NewSearchUrl = typeof searchUrls.$inferInsert;
 export type JobSearchUrl = typeof jobSearchUrls.$inferSelect;
@@ -106,3 +125,15 @@ export type NewJobSearchUrl = typeof jobSearchUrls.$inferInsert;
 export type Progress = typeof scrapingProgress.$inferSelect;
 export type NewProgress = typeof scrapingProgress.$inferInsert;
 
+// Work type enum
+export type WorkType = "FULL_TIME" | "PART_TIME" | "CONTRACT" | "CASUAL";
+
+// Work model enum
+export type WorkModel = "ON_SITE" | "HYBRID" | "FULLY_REMOTE";
+
+// Filter category enum
+export type FilterCategory = 
+  | "CITIZENSHIP_OR_PR" 
+  | "REQUIRES_WORKING_RIGHTS" 
+  | "SECURITY_CLEARANCE" 
+  | "LOCATION_MODEL";

@@ -104,24 +104,43 @@ export class SeekScraper extends BaseScraper {
     return { jobs, totalPagesVisited, errors };
   }
 
-  async fetchJobDetail(postingId: string): Promise<{
+  async fetchJobDetail(postingId: string, retryCount = 0): Promise<{
     detail: string | null;
     error?: string;
   }> {
     const jobUrl = `https://www.seek.com.au/job/${postingId}`;
+    const maxRetries = 2;
     
     try {
+      // Navigate to job page with error handling
       await this.page.goto(jobUrl, { 
         waitUntil: 'domcontentloaded', 
         timeout: config.browser.timeout 
       });
-      await this.page.waitForLoadState('load');
+      
+      // Wait for load state with shorter timeout to avoid hanging
+      await this.page.waitForLoadState('load', { timeout: 15000 }).catch(() => {
+        console.log(`  Warning: Page load timeout for job ${postingId}, continuing anyway`);
+      });
+      
+      // Additional delay to ensure content is rendered
       await this.randomDelay(
         config.scraping.delayBetweenRequests.min,
         config.scraping.delayBetweenRequests.max
       );
       
-      await this.page.waitForSelector('[data-automation="jobDetailsPage"]', { timeout: config.browser.elementTimeout });
+      // Wait for job details with retry
+      try {
+        await this.page.waitForSelector('[data-automation="jobDetailsPage"]', { 
+          timeout: config.browser.elementTimeout 
+        });
+      } catch (selectorError) {
+        // If selector not found, wait a bit more and try once more
+        await this.page.waitForTimeout(2000);
+        await this.page.waitForSelector('[data-automation="jobDetailsPage"]', { 
+          timeout: 5000 
+        });
+      }
       
       const detail = await this.page.evaluate(() => {
         const jobDetailsElement = document.querySelector('[data-automation="jobDetailsPage"]');
@@ -142,9 +161,22 @@ export class SeekScraper extends BaseScraper {
 
       return { detail: detail || null };
     } catch (error: any) {
+      const errorMessage = error?.message || String(error);
+      
+      // Retry on navigation errors
+      if (retryCount < maxRetries && (
+        errorMessage.includes('interrupted') || 
+        errorMessage.includes('ERR_NETWORK_CHANGED') ||
+        errorMessage.includes('net::')
+      )) {
+        console.log(`  Retrying job ${postingId} (attempt ${retryCount + 1}/${maxRetries})...`);
+        await this.page.waitForTimeout(3000); // Wait before retry
+        return this.fetchJobDetail(postingId, retryCount + 1);
+      }
+      
       return { 
         detail: null, 
-        error: error?.message || String(error) 
+        error: errorMessage 
       };
     }
   }
@@ -223,7 +255,11 @@ export class SeekScraper extends BaseScraper {
       const nextButton = this.page.locator('a[aria-label="Next"]');
       await nextButton.scrollIntoViewIfNeeded();
       await nextButton.click({ force: true });
-      await this.page.waitForLoadState('networkidle');
+      
+      // Use domcontentloaded instead of networkidle to avoid timeout
+      await this.page.waitForLoadState('domcontentloaded', { timeout: 30000 });
+      
+      // Additional wait for content to render
       await this.randomDelay(
         config.scraping.delayPageNavigation.min,
         config.scraping.delayPageNavigation.max

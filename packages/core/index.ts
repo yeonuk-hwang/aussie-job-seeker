@@ -5,14 +5,15 @@ export { getDatabase, schema } from './src/db';
 export type { 
   Job, 
   NewJob,
-  JobAnalysis,
-  NewJobAnalysis,
   SearchUrl,
   NewSearchUrl,
   JobSearchUrl,
   NewJobSearchUrl,
   Progress,
   NewProgress,
+  WorkType,
+  WorkModel,
+  FilterCategory,
 } from './src/schema';
 
 // Types from types.ts
@@ -36,10 +37,23 @@ export { createScraper, SeekScraper } from './src/scrapers';
 export type { BaseScraper } from './src/scrapers';
 
 // Repository
-export { JobRepository, JobAnalysisRepository, SearchUrlRepository } from './src/repositories';
+export { JobRepository, SearchUrlRepository } from './src/repositories';
 
 // Services
 export { LoggerService } from './src/services';
 
 // Runner
 export { scrape } from './src/runner';
+
+// LLM Analyzer
+export { 
+  analyzeJobPosting, 
+  JobAnalysisSchema,
+  type JobAnalysisResult,
+  type FilterCategory as LLMFilterCategory,
+  type WorkType as LLMWorkType,
+  type WorkModel as LLMWorkModel,
+  FilterCategoryEnum,
+  WorkTypeEnum,
+  WorkModelEnum,
+} from './src/llm/analyzer';

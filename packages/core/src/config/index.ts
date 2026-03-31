@@ -2,7 +2,7 @@ import path from "path";
 import envPaths from "env-paths";
 import { existsSync, mkdirSync } from "fs";
 
-const paths = envPaths("job-seeker");
+const paths = envPaths("job-seeker", { suffix: "" });
 
 function getAuthSessionDir(): string {
   if (process.env.AUTH_SESSION_DIR) {

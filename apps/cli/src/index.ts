@@ -1,4 +1,9 @@
 import { scrape } from '@job-seeker/core';
+import { config } from 'dotenv';
+import { resolve } from 'path';
+
+// Load environment variables from .env file in the CLI package
+config({ path: resolve(import.meta.dirname, '../.env') });
 
 function getUrlsFromArgs(args: string[]): string[] {
   const urls = args.filter(arg => !arg.startsWith('--'));

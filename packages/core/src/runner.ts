@@ -1,26 +1,17 @@
-import type {
-  NewSearchUrl,
-  NewProgress,
-  NewJob,
-  NewJobAnalysis,
-} from "./schema";
+import type { NewSearchUrl, NewProgress } from "./schema";
 import type { Platform } from "./types";
-import {
-  JobRepository,
-  JobAnalysisRepository,
-  SearchUrlRepository,
-} from "./repositories";
+import { JobRepository, SearchUrlRepository } from "./repositories";
 import { createBrowserContext } from "./browser";
 import { createScraper } from "./scrapers";
 import { config } from "./config";
 import { getDatabase } from "./db";
+import { analyzeJobPosting } from "./llm/analyzer";
 
 export async function scrape(
   url: string,
   platform: Platform = "seek",
 ): Promise<void> {
   const jobRepo = new JobRepository();
-  const analysisRepo = new JobAnalysisRepository();
   const searchUrlRepo = new SearchUrlRepository();
 
   console.log(`Starting scrape for: ${url}`);
@@ -64,8 +55,11 @@ export async function scrape(
     }
 
     // Load completed posting IDs for this platform
-    const completedPostingIds = await jobRepo.getCompletedPostingIdsByPlatform(platform);
-    console.log(`Found ${completedPostingIds.size} completed jobs for platform: ${platform}`);
+    const completedPostingIds =
+      await jobRepo.getCompletedPostingIdsByPlatform(platform);
+    console.log(
+      `Found ${completedPostingIds.size} completed jobs for platform: ${platform}`,
+    );
 
     // Filter new jobs
     const newJobs = result.jobs.filter(
@@ -87,27 +81,39 @@ export async function scrape(
         const detailResult = await scraper.fetchJobDetail(job.posting_id);
 
         if (detailResult.detail) {
-          // Save job
-          const savedJob = await jobRepo.saveJob({
-            posting_id: job.posting_id,
-            platform: job.platform,
-            company_name: job.company_name,
-            position: job.position,
-            url: job.url,
-          } as NewJob);
+          console.log(`  Scraped detail, analyzing with LLM...`);
+          
+          // Analyze job with LLM
+          const analysis = await analyzeJobPosting(detailResult.detail);
+          
+          console.log(`  ✓ LLM Analysis complete`);
+          console.log(`    - Filtered: ${analysis.isFiltered}`);
+          if (analysis.isFiltered) {
+            console.log(`    - Filter Category: ${analysis.filterCategory}`);
+            console.log(`    - Explanation: ${analysis.filterExplanation?.substring(0, 100)}...`);
+          }
+          console.log(`    - Tech Stack: ${analysis.techStack.slice(0, 5).join(", ")}${analysis.techStack.length > 5 ? "..." : ""}`);
 
-          // Save analysis
+          // Save job with analysis
+          const savedJob = await jobRepo.saveJobWithAnalysis(
+            {
+              posting_id: job.posting_id,
+              platform: job.platform,
+              company_name: job.company_name,
+              position: job.position,
+              url: job.url,
+              raw_detail: detailResult.detail,
+            },
+            analysis
+          );
+
+          // Link job to search URL
           if (savedJob.id) {
             await jobRepo.linkJobToSearchUrl(savedJob.id, searchUrlId);
-
-            await analysisRepo.saveAnalysis({
-              job_id: savedJob.id,
-              detail: detailResult.detail,
-            } as NewJobAnalysis);
           }
 
           successCount++;
-          console.log(`  ✓ Saved job ${job.posting_id}`);
+          console.log(`  ✓ Saved job ${job.posting_id}\n`);
 
           // Save progress
           await searchUrlRepo.saveProgress({
@@ -140,4 +146,3 @@ export async function scrape(
     await context.close();
   }
 }
-

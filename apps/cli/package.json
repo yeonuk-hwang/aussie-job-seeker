@@ -6,6 +6,7 @@
     "start": "bun run src/index.ts"
   },
   "dependencies": {
-    "@job-seeker/core": "workspace:*"
+    "@job-seeker/core": "workspace:*",
+    "dotenv": "^17.3.1"
   }
 }
