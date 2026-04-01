@@ -1,2 +1,2 @@
-export { JobRepository } from './job.repository';
-export { SearchUrlRepository } from './search-url.repository';
+export { SQLiteJobRepository, type JobRepository } from "./job-repository";
+export { SQLiteSearchUrlRepository, type SearchUrlRepository } from "./search-url-repository";

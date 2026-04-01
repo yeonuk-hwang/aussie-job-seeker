@@ -6,6 +6,21 @@
     "packages/*",
     "apps/*"
   ],
+  "scripts": {
+    "cli": "bun run apps/cli/src/index.ts",
+    "add-url": "bun run apps/cli/src/index.ts add-url",
+    "list-urls": "bun run apps/cli/src/index.ts list-urls",
+    "toggle-url": "bun run apps/cli/src/index.ts toggle-url",
+    "delete-url": "bun run apps/cli/src/index.ts delete-url",
+    "scrape": "bun run apps/cli/src/index.ts scrape",
+    "scrape-all": "bun run apps/cli/src/index.ts scrape",
+    "verify": "bun run packages/core/tests/verify-db.ts",
+    "test": "bun test packages/core/tests/**/*.test.ts",
+    "test:core": "bun test packages/core/tests/**/*.test.ts",
+    "test:unit": "bun test packages/core/tests/unit/**/*.test.ts",
+    "test:integration": "bun test packages/core/tests/integration/**/*.test.ts",
+    "test:e2e": "bun test packages/core/tests/e2e/**/*.test.ts"
+  },
   "devDependencies": {
     "@types/bun": "^1.3.11",
     "typescript": "^6.0.2"

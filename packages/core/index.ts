@@ -1,9 +1,14 @@
 // Database
-export { getDatabase, schema } from './src/db';
+export {
+  getDatabase,
+  createDatabase,
+  createMemoryDatabase,
+  schema,
+} from "./src/db";
 
 // Types from schema (inferred from Drizzle)
-export type { 
-  Job, 
+export type {
+  Job,
   NewJob,
   SearchUrl,
   NewSearchUrl,
@@ -14,40 +19,45 @@ export type {
   WorkType,
   WorkModel,
   FilterCategory,
-} from './src/schema';
+} from "./src/schema";
 
 // Types from types.ts
-export type { 
-  ScraperOptions, 
-  ScraperResult, 
+export type {
+  ScraperOptions,
+  ScraperResult,
   JobDetailResult,
   LogEntry,
   Platform,
-} from './src/types';
-export { LogLevel } from './src/types';
+} from "./src/types";
+export { LogLevel } from "./src/types";
 
 // Browser
-export { createBrowserContext } from './src/browser';
+export { createBrowserContext } from "./src/browser";
 
 // Config
-export { config } from './src/config';
+export { config } from "./src/config";
 
 // Scrapers
-export { createScraper, SeekScraper } from './src/scrapers';
-export type { BaseScraper } from './src/scrapers';
+export { createScraper, SeekScraper } from "./src/scrapers";
+export type { BaseScraper } from "./src/scrapers";
 
-// Repository
-export { JobRepository, SearchUrlRepository } from './src/repositories';
+// Repository Interfaces
+export * from "./src/repositories";
 
 // Services
-export { LoggerService } from './src/services';
+export {
+  LoggerService,
+  SearchUrlWorkflow,
+  type SearchUrlInput,
+  type SearchUrlListItem,
+} from "./src/services";
 
 // Runner
-export { scrape } from './src/runner';
+export { scrape } from "./src/runner";
 
 // LLM Analyzer
-export { 
-  analyzeJobPosting, 
+export {
+  analyzeJobPosting,
   JobAnalysisSchema,
   type JobAnalysisResult,
   type FilterCategory as LLMFilterCategory,
@@ -56,4 +66,4 @@ export {
   FilterCategoryEnum,
   WorkTypeEnum,
   WorkModelEnum,
-} from './src/llm/analyzer';
+} from "./src/llm/analyzer";

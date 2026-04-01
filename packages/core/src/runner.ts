@@ -1,6 +1,6 @@
 import type { NewSearchUrl, NewProgress } from "./schema";
 import type { Platform } from "./types";
-import { JobRepository, SearchUrlRepository } from "./repositories";
+import { SQLiteJobRepository, SQLiteSearchUrlRepository } from "./repositories/";
 import { createBrowserContext } from "./browser";
 import { createScraper } from "./scrapers";
 import { config } from "./config";
@@ -11,8 +11,9 @@ export async function scrape(
   url: string,
   platform: Platform = "seek",
 ): Promise<void> {
-  const jobRepo = new JobRepository();
-  const searchUrlRepo = new SearchUrlRepository();
+  const db = getDatabase();
+  const jobRepo = new SQLiteJobRepository(db);
+  const searchUrlRepo = new SQLiteSearchUrlRepository(db);
 
   console.log(`Starting scrape for: ${url}`);
 
@@ -82,17 +83,21 @@ export async function scrape(
 
         if (detailResult.detail) {
           console.log(`  Scraped detail, analyzing with LLM...`);
-          
+
           // Analyze job with LLM
           const analysis = await analyzeJobPosting(detailResult.detail);
-          
+
           console.log(`  ✓ LLM Analysis complete`);
           console.log(`    - Filtered: ${analysis.isFiltered}`);
           if (analysis.isFiltered) {
             console.log(`    - Filter Category: ${analysis.filterCategory}`);
-            console.log(`    - Explanation: ${analysis.filterExplanation?.substring(0, 100)}...`);
+            console.log(
+              `    - Explanation: ${analysis.filterExplanation?.substring(0, 100)}...`,
+            );
           }
-          console.log(`    - Tech Stack: ${analysis.techStack.slice(0, 5).join(", ")}${analysis.techStack.length > 5 ? "..." : ""}`);
+          console.log(
+            `    - Tech Stack: ${analysis.techStack.slice(0, 5).join(", ")}${analysis.techStack.length > 5 ? "..." : ""}`,
+          );
 
           // Save job with analysis
           const savedJob = await jobRepo.saveJobWithAnalysis(
@@ -104,7 +109,7 @@ export async function scrape(
               url: job.url,
               raw_detail: detailResult.detail,
             },
-            analysis
+            analysis,
           );
 
           // Link job to search URL

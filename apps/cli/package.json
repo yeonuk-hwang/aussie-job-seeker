@@ -2,11 +2,15 @@
   "name": "@job-seeker/cli",
   "version": "1.0.0",
   "type": "module",
+  "bin": {
+    "job-seeker": "./src/index.ts"
+  },
   "scripts": {
     "start": "bun run src/index.ts"
   },
   "dependencies": {
     "@job-seeker/core": "workspace:*",
+    "cli-table3": "^0.6.5",
     "dotenv": "^17.3.1"
   }
 }
