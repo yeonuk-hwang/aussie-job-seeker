@@ -1,2 +1,6 @@
 export { LoggerService } from './logger.service';
-export { SearchUrlWorkflow, type SearchUrlInput, type SearchUrlListItem } from './search-url.workflow';
+
+// Internal services - not exported from main index
+export { SearchUrlService } from './search-url.service';
+export { JobService } from './job.service';
+export { ScraperService } from './scraper.service';
