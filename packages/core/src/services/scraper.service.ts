@@ -91,13 +91,8 @@ export class ScraperService {
           searchUrlId: url.id,
           error: errorMessage
         });
-        results.push({
-          searchUrlId: url.id!,
-          totalFound: 0,
-          newJobsCount: 0,
-          savedCount: 0,
-          errors: [errorMessage],
-        });
+        // Re-throw the error to fail fast - don't continue with broken state
+        throw error;
       }
     }
 
@@ -120,6 +115,8 @@ export class ScraperService {
     const page = pages.length > 0 ? pages[0]! : await context.newPage();
     this.logger.debug("Browser context ready", { hasExistingPage: pages.length > 0 });
 
+    let scrapeSuccessful = false;
+
     try {
       this.logger.info("Checking login status");
       const scraper = createScraper(platform, page);
@@ -133,15 +130,23 @@ export class ScraperService {
 
       this.logger.info("Starting search results scraping", { url });
       const result = await scraper.scrapeSearchResults(url);
+      
+      // Check if scraping had critical errors
+      if (result.errors.length > 0) {
+        this.logger.warn("Errors during search results scraping", { errors: result.errors });
+        // If no jobs were found and there were errors, this is a critical failure
+        if (result.jobs.length === 0) {
+          const errorMsg = `Failed to scrape jobs: ${result.errors.join(', ')}`;
+          this.logger.error(errorMsg);
+          throw new Error(errorMsg);
+        }
+      }
+      
       this.logger.info("Search results scraping completed", { 
         totalJobs: result.jobs.length, 
         pagesVisited: result.totalPagesVisited,
         errors: result.errors.length 
       });
-
-      if (result.errors.length > 0) {
-        this.logger.warn("Errors during search results scraping", { errors: result.errors });
-      }
 
       this.logger.info("Loading completed posting IDs", { platform });
       const completedPostingIds = await this.jobRepo.getCompletedPostingIdsByPlatform(platform);
@@ -232,6 +237,8 @@ export class ScraperService {
         }
       }
 
+      scrapeSuccessful = true;
+
       this.logger.info("Scrape completed", {
         searchUrlId,
         totalFound: result.jobs.length,
@@ -257,8 +264,25 @@ export class ScraperService {
       throw error;
     } finally {
       this.logger.debug("Closing browser context");
-      await context.close();
-      this.logger.debug("Browser context closed");
+      try {
+        // Add timeout to context.close() to prevent hanging
+        await Promise.race([
+          context.close(),
+          new Promise((_, reject) => 
+            setTimeout(() => reject(new Error('Browser context close timeout')), 10000)
+          )
+        ]);
+        this.logger.debug("Browser context closed successfully");
+      } catch (closeError) {
+        this.logger.error("Failed to close browser context (forcing exit)", closeError);
+        // Force exit if close hangs
+        process.exit(1);
+      }
+      
+      // If scrape failed, throw an error after cleanup
+      if (!scrapeSuccessful) {
+        this.logger.error("Scrape operation failed, check previous logs for details");
+      }
     }
   }
 }
