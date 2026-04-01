@@ -14,6 +14,7 @@
     "test": "bun test packages/**/tests/**/*.test.ts apps/**/tests/**/*.test.ts packages/**/src/**/*.test.ts",
     "test:core": "bun test packages/core/tests/**/*.test.ts",
     "test:config": "bun test packages/config/src/index.test.ts",
+    "test:cli": "bun test apps/cli/tests/commands.test.ts",
     "verify": "bun run packages/core/tests/verify-db.ts",
     "db:generate": "bun --env-file=.env run --filter @job-seeker/core db:generate",
     "db:generate:prod": "bun --env-file=.env.production run --filter @job-seeker/core db:generate",
