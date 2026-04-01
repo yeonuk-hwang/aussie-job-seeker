@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@job-seeker/core": "workspace:*",
+    "@job-seeker/config": "workspace:*",
     "cli-table3": "^0.6.5",
     "dotenv": "^17.3.1"
   }

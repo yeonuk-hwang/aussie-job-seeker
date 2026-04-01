@@ -1,6 +1,5 @@
 #!/usr/bin/env bun
-import { config } from "dotenv";
-import { resolve } from "path";
+import { loadConfig } from "@job-seeker/config";
 import {
   SearchUrlWorkflow,
   scrape,
@@ -9,11 +8,11 @@ import {
 } from "@job-seeker/core";
 import Table from "cli-table3";
 
-// Load environment variables
-config({ path: resolve(import.meta.dirname, "../.env"), quiet: true });
+// Bun automatically loads .env from cwd
+const appConfig = loadConfig();
 
 function createWorkflow() {
-  const db = getDatabase();
+  const db = getDatabase(appConfig.database.path);
   const repository = new SQLiteSearchUrlRepository(db);
   return new SearchUrlWorkflow(repository);
 }
