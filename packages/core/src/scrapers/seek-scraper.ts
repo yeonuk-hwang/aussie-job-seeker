@@ -1,6 +1,28 @@
 import { BaseScraper } from './base-scraper';
 import type { ScraperOptions, ScraperResult } from '../types';
-import { config } from '../config';
+
+// Scraping configuration defaults
+const SCRAPING_CONFIG = {
+  browser: {
+    timeout: parseInt(process.env.BROWSER_TIMEOUT || "60000"),
+    elementTimeout: parseInt(process.env.ELEMENT_TIMEOUT || "15000"),
+  },
+  scraping: {
+    defaultMaxPages: parseInt(process.env.MAX_PAGES || "10"),
+    delayBetweenRequests: {
+      min: parseInt(process.env.DELAY_MIN || "4000"),
+      max: parseInt(process.env.DELAY_MAX || "6000"),
+    },
+    delayPageLoad: {
+      min: parseInt(process.env.DELAY_PAGE_LOAD_MIN || "2000"),
+      max: parseInt(process.env.DELAY_PAGE_LOAD_MAX || "4000"),
+    },
+    delayPageNavigation: {
+      min: parseInt(process.env.DELAY_PAGE_NAV_MIN || "3000"),
+      max: parseInt(process.env.DELAY_PAGE_NAV_MAX || "5000"),
+    },
+  },
+};
 
 type ScrapedJob = ScraperResult['jobs'][number];
 
@@ -44,22 +66,22 @@ export class SeekScraper extends BaseScraper {
     try {
       await this.page.goto(url, { 
         waitUntil: 'domcontentloaded', 
-        timeout: config.browser.timeout 
+        timeout: SCRAPING_CONFIG.browser.timeout 
       });
       await this.page.waitForLoadState('load');
       await this.randomDelay(
-        config.scraping.delayPageLoad.min,
-        config.scraping.delayPageLoad.max
+        SCRAPING_CONFIG.scraping.delayPageLoad.min,
+        SCRAPING_CONFIG.scraping.delayPageLoad.max
       );
 
       let currentPage = 1;
-      const maxPages = options?.maxPages || config.scraping.defaultMaxPages;
+      const maxPages = options?.maxPages || SCRAPING_CONFIG.scraping.defaultMaxPages;
 
       while (currentPage <= maxPages) {
         totalPagesVisited++;
 
         try {
-          await this.page.waitForSelector('article[data-job-id]', { timeout: config.browser.elementTimeout });
+          await this.page.waitForSelector('article[data-job-id]', { timeout: SCRAPING_CONFIG.browser.elementTimeout });
           const pageJobs = await this.extractJobsFromSearchPage();
           
           let newJobsCount = 0;
@@ -115,7 +137,7 @@ export class SeekScraper extends BaseScraper {
       // Navigate to job page with error handling
       await this.page.goto(jobUrl, { 
         waitUntil: 'domcontentloaded', 
-        timeout: config.browser.timeout 
+        timeout: SCRAPING_CONFIG.browser.timeout 
       });
       
       // Wait for load state with shorter timeout to avoid hanging
@@ -125,14 +147,14 @@ export class SeekScraper extends BaseScraper {
       
       // Additional delay to ensure content is rendered
       await this.randomDelay(
-        config.scraping.delayBetweenRequests.min,
-        config.scraping.delayBetweenRequests.max
+        SCRAPING_CONFIG.scraping.delayBetweenRequests.min,
+        SCRAPING_CONFIG.scraping.delayBetweenRequests.max
       );
       
       // Wait for job details with retry
       try {
         await this.page.waitForSelector('[data-automation="jobDetailsPage"]', { 
-          timeout: config.browser.elementTimeout 
+          timeout: SCRAPING_CONFIG.browser.elementTimeout 
         });
       } catch (selectorError) {
         // If selector not found, wait a bit more and try once more
@@ -261,8 +283,8 @@ export class SeekScraper extends BaseScraper {
       
       // Additional wait for content to render
       await this.randomDelay(
-        config.scraping.delayPageNavigation.min,
-        config.scraping.delayPageNavigation.max
+        SCRAPING_CONFIG.scraping.delayPageNavigation.min,
+        SCRAPING_CONFIG.scraping.delayPageNavigation.max
       );
     } catch (error) {
       console.error('Error navigating to next page:', error);
