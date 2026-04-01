@@ -1,5 +1,7 @@
 import { defineConfig } from "drizzle-kit";
-import { config } from "./src/config";
+import { loadConfig } from "@job-seeker/config";
+
+const config = loadConfig();
 
 export default defineConfig({
   out: "./drizzle",
