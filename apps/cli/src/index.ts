@@ -1,187 +1,116 @@
 #!/usr/bin/env bun
+import meow from "meow";
 import { loadConfig } from "@job-seeker/config";
-import {
-  SearchUrlWorkflow,
-  scrape,
-  getDatabase,
-  SQLiteSearchUrlRepository,
-} from "@job-seeker/core";
-import Table from "cli-table3";
+import { createCore } from "@job-seeker/core";
+import { addUrl, listUrls, toggleUrl, deleteUrl, scrape, listJobs } from "./commands/index.js";
 
-// Bun automatically loads .env from cwd
-const appConfig = loadConfig();
+const helpText = `
+  Usage
+    $ job-seeker <command> [options]
 
-function createWorkflow() {
-  const db = getDatabase(appConfig.database.path);
-  const repository = new SQLiteSearchUrlRepository(db);
-  return new SearchUrlWorkflow(repository);
-}
+  Commands
+    add-url <url>      Add a new search URL
+    list-urls          List all search URLs
+    toggle-url <id>    Toggle URL enabled status
+    delete-url <ids>   Delete one or more URLs
+    scrape [id]        Scrape all enabled URLs or specific URL
+    list-jobs          List all jobs
 
-async function addUrl(url: string, title?: string) {
-  const workflow = createWorkflow();
-  try {
-    const result = await workflow.addSearchUrl({ url, title });
-    console.log(`✓ Added search URL:`);
-    console.log(`  ID: ${result.id}`);
-    console.log(`  URL: ${result.url}`);
-    console.log(`  Title: ${result.title || "N/A"}`);
-    console.log(`  Platform: ${result.platform}`);
-    console.log(`  Enabled: ${result.enabled}`);
-  } catch (error) {
-    console.error("✗ Failed to add URL:", error);
-    process.exit(1);
-  }
-}
+  Options
+    --title, -t        Title for the search URL (add-url only)
+    --help, -h         Show help
+    --version, -v      Show version
 
-async function listUrls() {
-  const workflow = createWorkflow();
-  try {
-    const urls = await workflow.listSearchUrls();
-    if (urls.length === 0) {
-      console.log("No search URLs found.");
-      return;
-    }
+  Examples
+    $ job-seeker add-url https://seek.com.au/jobs --title "Software Jobs"
+    $ job-seeker list-urls
+    $ job-seeker toggle-url 1
+    $ job-seeker delete-url 1 2 3
+    $ job-seeker scrape
+    $ job-seeker scrape 1
+    $ job-seeker list-jobs
+`;
 
-    console.log(`\nFound ${urls.length} search URL(s):\n`);
-    const table = new Table({
-      head: ["ID", "Title", "URL", "Platform", "Enabled"],
-      style: { head: ["cyan"], border: ["gray"] },
-    });
-
-    for (const u of urls) {
-      table.push([u.id, u.title || "N/A", u.url, u.platform, u.enabled ? "✓" : "✗"]);
-    }
-    console.log(table.toString());
-  } catch (error) {
-    console.error("✗ Failed to list URLs:", error);
-    process.exit(1);
-  }
-}
-
-async function toggleUrl(idStr: string) {
-  const id = parseInt(idStr, 10);
-  if (isNaN(id)) {
-    console.error("✗ Invalid ID");
-    process.exit(1);
-  }
-
-  const workflow = createWorkflow();
-  try {
-    const result = await workflow.toggleSearchUrl(id);
-    if (!result) {
-      console.error(`✗ URL with ID ${id} not found`);
-      process.exit(1);
-    }
-    console.log(`✓ Toggled URL ${id}: Enabled = ${result.enabled}`);
-  } catch (error) {
-    console.error("✗ Failed to toggle URL:", error);
-    process.exit(1);
-  }
-}
-
-async function deleteUrl(idStrs: string[]) {
-  if (idStrs.length === 0) {
-    console.error("✗ Usage: delete-url <id1> [id2] ...");
-    process.exit(1);
-  }
-
-  const workflow = createWorkflow();
-  const ids = idStrs.map((s) => parseInt(s, 10)).filter((n) => !isNaN(n));
-
-  try {
-    for (const id of ids) {
-      const success = await workflow.deleteSearchUrl(id);
-      console.log(success ? `✓ Deleted URL ${id}` : `✗ Failed to delete ${id}`);
-    }
-  } catch (error) {
-    console.error("✗ Failed to delete URL(s):", error);
-    process.exit(1);
-  }
-}
-
-async function scrapeUrls(idStr?: string) {
-  const workflow = createWorkflow();
-
-  if (idStr) {
-    const id = parseInt(idStr, 10);
-    if (isNaN(id)) {
-      console.error("✗ Invalid ID");
-      process.exit(1);
-    }
-    const searchUrl = await workflow.getSearchUrlById(id);
-    if (!searchUrl) {
-      console.error(`✗ URL with ID ${id} not found`);
-      process.exit(1);
-    }
-    await scrape(searchUrl.url, searchUrl.platform as "seek" | "linkedin");
-  } else {
-    const urls = await workflow.getEnabledSearchUrls();
-    if (urls.length === 0) {
-      console.log("No enabled URLs found");
-      return;
-    }
-    for (const url of urls) {
-      await scrape(url.url, url.platform as "seek" | "linkedin");
-    }
-  }
-}
-
-function showHelp() {
-  console.log(`
-Job Seeker CLI
-
-Commands:
-  add-url <url> [--title <title>]   Add a new search URL
-  list-urls                         List all search URLs
-  toggle-url <id>                   Toggle URL enabled status
-  delete-url <id1> [id2] ...        Delete one or more URLs
-  scrape [id]                       Scrape all enabled URLs or specific URL
-`);
-}
+const cli = meow(helpText, {
+  importMeta: import.meta,
+  flags: {
+    title: {
+      type: "string",
+      shortFlag: "t",
+    },
+    help: {
+      type: "boolean",
+      shortFlag: "h",
+    },
+    version: {
+      type: "boolean",
+      shortFlag: "v",
+    },
+  },
+});
 
 async function main() {
-  const args = process.argv.slice(2);
-  const command = args[0];
+  const [command, ...args] = cli.input;
 
-  if (!command || command === "--help" || command === "-h") {
-    showHelp();
+  if (!command || cli.flags.help) {
+    cli.showHelp();
     return;
   }
 
+  // Load configuration and create core
+  const appConfig = loadConfig();
+  const core = createCore({ databasePath: appConfig.database.path });
+
   switch (command) {
-    case "add-url":
-      if (args.length < 2) {
-        console.error("✗ Usage: add-url <url> [--title <title>]");
+    case "add-url": {
+      const url = args[0];
+      if (!url) {
+        console.error("✗ URL is required");
+        console.error("Usage: job-seeker add-url <url> [--title <title>]");
         process.exit(1);
       }
-      const titleIdx = args.indexOf("--title");
-      const title = titleIdx > 0 ? args[titleIdx + 1] : undefined;
-      await addUrl(args[1]!, title);
+      await addUrl(core, { url, title: cli.flags.title });
       break;
+    }
 
     case "list-urls":
-      await listUrls();
+      await listUrls(core);
       break;
 
-    case "toggle-url":
-      if (args.length < 2) {
-        console.error("✗ Usage: toggle-url <id>");
+    case "toggle-url": {
+      const id = parseInt(args[0] || "", 10);
+      if (isNaN(id)) {
+        console.error("✗ Valid ID is required");
+        console.error("Usage: job-seeker toggle-url <id>");
         process.exit(1);
       }
-      await toggleUrl(args[1]!);
+      await toggleUrl(core, id);
       break;
+    }
 
-    case "delete-url":
-      await deleteUrl(args.slice(1));
+    case "delete-url": {
+      const ids = args.map((arg) => parseInt(arg, 10)).filter((n) => !isNaN(n));
+      await deleteUrl(core, ids);
       break;
+    }
 
-    case "scrape":
-      await scrapeUrls(args[1]);
+    case "scrape": {
+      const id = args[0] ? parseInt(args[0], 10) : undefined;
+      if (args[0] && isNaN(id!)) {
+        console.error("✗ Invalid ID");
+        process.exit(1);
+      }
+      await scrape(core, id);
+      break;
+    }
+
+    case "list-jobs":
+      await listJobs(core);
       break;
 
     default:
       console.error(`✗ Unknown command: ${command}`);
-      showHelp();
+      cli.showHelp();
       process.exit(1);
   }
 }
