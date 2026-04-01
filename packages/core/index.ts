@@ -13,6 +13,10 @@ export type {
   FilterCategory,
 } from "./src/schema";
 
+export {
+  LogLevel,
+} from "./src/types";
+
 export type {
   Platform,
   ScraperOptions,

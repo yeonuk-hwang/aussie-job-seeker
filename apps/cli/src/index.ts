@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 import meow from "meow";
 import { loadConfig } from "@job-seeker/config";
-import { createCore } from "@job-seeker/core";
+import { createCore, LogLevel } from "@job-seeker/core";
 import { addUrl, listUrls, toggleUrl, deleteUrl, scrape, listJobs } from "./commands/index.js";
 
 const helpText = `
@@ -18,15 +18,16 @@ const helpText = `
 
   Options
     --title, -t        Title for the search URL (add-url only)
+    --verbose, -v      Enable verbose logging (DEBUG level)
     --help, -h         Show help
-    --version, -v      Show version
+    --version          Show version
 
   Examples
     $ job-seeker add-url https://seek.com.au/jobs --title "Software Jobs"
     $ job-seeker list-urls
     $ job-seeker toggle-url 1
     $ job-seeker delete-url 1 2 3
-    $ job-seeker scrape
+    $ job-seeker scrape --verbose
     $ job-seeker scrape 1
     $ job-seeker list-jobs
 `;
@@ -38,13 +39,13 @@ const cli = meow(helpText, {
       type: "string",
       shortFlag: "t",
     },
+    verbose: {
+      type: "boolean",
+      shortFlag: "v",
+    },
     help: {
       type: "boolean",
       shortFlag: "h",
-    },
-    version: {
-      type: "boolean",
-      shortFlag: "v",
     },
   },
 });
@@ -59,7 +60,11 @@ async function main() {
 
   // Load configuration and create core
   const appConfig = loadConfig();
-  const core = createCore({ databasePath: appConfig.database.path });
+  const logLevel = cli.flags.verbose ? LogLevel.DEBUG : LogLevel.INFO;
+  const core = createCore({ 
+    databasePath: appConfig.database.path,
+    logLevel 
+  });
 
   switch (command) {
     case "add-url": {

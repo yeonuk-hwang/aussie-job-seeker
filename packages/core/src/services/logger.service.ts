@@ -1,57 +1,141 @@
-import type { ScraperResult, JobDetailResult } from '../types';
 import { LogLevel, type LogEntry } from '../types';
 
-export class LoggerService {
-  private logs: LogEntry[] = [];
+export type LogContext = Record<string, any>;
 
-  log(level: LogLevel, category: string, message: string, data?: any): void {
-    const entry: LogEntry = {
-      timestamp: new Date().toISOString(),
-      level,
-      category,
-      message,
-      data,
-    };
-    
-    this.logs.push(entry);
-    this.printLog(entry);
+export interface LoggerConfig {
+  level: LogLevel;
+  enableConsole: boolean;
+  enableTimestamp: boolean;
+}
+
+export class Logger {
+  private category: string;
+  private context: LogContext;
+  private static config: LoggerConfig = {
+    level: LogLevel.INFO,
+    enableConsole: true,
+    enableTimestamp: true,
+  };
+
+  constructor(category: string, context: LogContext = {}) {
+    this.category = category;
+    this.context = context;
   }
 
-  private printLog(entry: LogEntry): void {
-    console.log(`[${entry.timestamp}] [${entry.level}] [${entry.category}] ${entry.message}`);
-    if (entry.data) {
-      console.log(JSON.stringify(entry.data, null, 2));
+  static configure(config: Partial<LoggerConfig>): void {
+    Logger.config = { ...Logger.config, ...config };
+  }
+
+  static getLevel(): LogLevel {
+    return Logger.config.level;
+  }
+
+  private shouldLog(level: LogLevel): boolean {
+    const levels = [LogLevel.DEBUG, LogLevel.INFO, LogLevel.WARN, LogLevel.ERROR];
+    const currentIndex = levels.indexOf(Logger.config.level);
+    const messageIndex = levels.indexOf(level);
+    return messageIndex >= currentIndex;
+  }
+
+  private formatMessage(level: LogLevel, message: string, data?: any): string {
+    const parts: string[] = [];
+    
+    if (Logger.config.enableTimestamp) {
+      parts.push(`[${new Date().toISOString()}]`);
+    }
+    
+    parts.push(`[${level.padEnd(5)}]`);
+    parts.push(`[${this.category}]`);
+    
+    if (Object.keys(this.context).length > 0) {
+      parts.push(`[${JSON.stringify(this.context)}]`);
+    }
+    
+    parts.push(message);
+    
+    if (data !== undefined) {
+      if (typeof data === 'object') {
+        parts.push('\n' + JSON.stringify(data, null, 2));
+      } else {
+        parts.push(String(data));
+      }
+    }
+    
+    return parts.join(' ');
+  }
+
+  private log(level: LogLevel, message: string, data?: any): void {
+    if (!this.shouldLog(level)) return;
+
+    const formatted = this.formatMessage(level, message, data);
+    
+    if (Logger.config.enableConsole) {
+      if (level === LogLevel.ERROR) {
+        console.error(formatted);
+      } else if (level === LogLevel.WARN) {
+        console.warn(formatted);
+      } else {
+        console.log(formatted);
+      }
     }
   }
 
-  logScrapingResult(result: ScraperResult): void {
-    this.log(LogLevel.INFO, 'Scraping', `Scraping result`, {
-      total_jobs: result.jobs.length,
-      pages_visited: result.totalPagesVisited,
-      errors: result.errors.length,
-    });
+  debug(message: string, data?: any): void {
+    this.log(LogLevel.DEBUG, message, data);
   }
 
-  logDetailFetch(postingId: string, result: JobDetailResult): void {
-    this.log(LogLevel.INFO, 'Detail', `Detail fetched`, {
-      posting_id: postingId,
-      detail_length: result.detail?.length,
-      has_error: result.error !== undefined,
-    });
+  info(message: string, data?: any): void {
+    this.log(LogLevel.INFO, message, data);
   }
 
-  logProgress(current: number, total: number, postingId: string): void {
-    this.log(LogLevel.INFO, 'Progress', `Processing job ${current}/${total}`, {
-      posting_id: postingId,
-      percentage: Math.round((current / total) * 100),
-    });
+  warn(message: string, data?: any): void {
+    this.log(LogLevel.WARN, message, data);
   }
 
-  getLogs(): LogEntry[] {
-    return this.logs;
+  error(message: string, error?: Error | any): void {
+    const errorData = error instanceof Error 
+      ? { message: error.message, stack: error.stack }
+      : error;
+    this.log(LogLevel.ERROR, message, errorData);
   }
 
-  clearLogs(): void {
-    this.logs = [];
+  child(context: LogContext): Logger {
+    return new Logger(this.category, { ...this.context, ...context });
+  }
+
+  withContext(context: LogContext): void {
+    this.context = { ...this.context, ...context };
+  }
+}
+
+// Global logger instance factory
+export function createLogger(category: string, context?: LogContext): Logger {
+  return new Logger(category, context);
+}
+
+// For backward compatibility - will be removed
+export class LoggerService {
+  private logger: Logger;
+
+  constructor() {
+    this.logger = createLogger('LoggerService');
+  }
+
+  log(level: LogLevel, category: string, message: string, data?: any): void {
+    const logger = createLogger(category);
+    switch (level) {
+      case LogLevel.DEBUG:
+        logger.debug(message, data);
+        break;
+      case LogLevel.INFO:
+        logger.info(message, data);
+        break;
+      case LogLevel.WARN:
+        logger.warn(message, data);
+        break;
+      case LogLevel.ERROR:
+        logger.error(message, data);
+        break;
+    }
   }
 }
