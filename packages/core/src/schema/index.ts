@@ -36,6 +36,9 @@ export const jobs = sqliteTable(
       enum: ["ON_SITE", "HYBRID", "FULLY_REMOTE"] 
     }),
     
+    // Posted date
+    posted_at: text("posted_at"), // YYYY-MM-DD format
+    
     // Filtering fields
     is_filtered: integer("is_filtered", { mode: "boolean" }).default(false),
     filter_category: text("filter_category", {
