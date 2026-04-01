@@ -102,24 +102,34 @@ export class SeekScraper extends BaseScraper {
       this.logger.debug('Page domcontentloaded, waiting for load state');
       
       // Wait for load state with proper timeout handling
+      let loadSuccessful = false;
+      let loadErrorMessage = '';
+      
       try {
         await this.page.waitForLoadState('load', { timeout: 25000 });
         this.logger.debug('Page fully loaded');
+        loadSuccessful = true;
       } catch (loadError) {
-        this.logger.warn('Page load timeout, checking if content is available anyway', { 
-          error: loadError instanceof Error ? loadError.message : String(loadError)
+        loadErrorMessage = loadError instanceof Error ? loadError.message : String(loadError);
+        this.logger.warn('Page load timeout, will check for content with shorter timeout', { 
+          error: loadErrorMessage
         });
-        
-        // Even if load state times out, check if we have job cards
+      }
+      
+      // If load failed, try to wait for content with timeout - but don't hang
+      if (!loadSuccessful) {
+        this.logger.debug('Checking if content is available after load timeout');
         try {
-          const hasContent = await this.page.locator('article[data-job-id]').count() > 0;
-          if (hasContent) {
-            this.logger.info('Content is available despite load timeout, continuing');
-          } else {
-            throw new Error('Page load timeout and no content available');
-          }
-        } catch (contentError) {
-          throw new Error(`Page load failed: ${loadError instanceof Error ? loadError.message : String(loadError)}`);
+          // Use waitForSelector with short timeout instead of locator.count() which can hang
+          await this.page.waitForSelector('article[data-job-id]', { timeout: 5000 });
+          this.logger.info('Content is available despite load timeout, continuing');
+        } catch (selectorError) {
+          const selectorErrorMessage = selectorError instanceof Error ? selectorError.message : String(selectorError);
+          this.logger.error('Content not available after load timeout', { 
+            loadError: loadErrorMessage,
+            selectorError: selectorErrorMessage
+          });
+          throw new Error(`Page load timeout and no content available: ${loadErrorMessage}`);
         }
       }
       

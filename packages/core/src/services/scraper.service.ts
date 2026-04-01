@@ -1,3 +1,4 @@
+import type { BrowserContext, Page } from "playwright-core";
 import type { NewProgress } from "../schema";
 import type { Platform } from "../types";
 import type { SearchUrlRepository, JobRepository } from "../repositories";
@@ -16,12 +17,61 @@ export interface ScrapeResult {
 
 export class ScraperService {
   private logger = createLogger("ScraperService");
+  private context: BrowserContext | null = null;
+  private page: Page | null = null;
+  private isLoggedIn = false;
 
   constructor(
     private searchUrlRepo: SearchUrlRepository,
     private jobRepo: JobRepository,
   ) {
     this.logger.info("ScraperService initialized");
+  }
+
+  /**
+   * Ensure browser context is initialized
+   */
+  private async ensureBrowser(): Promise<void> {
+    if (!this.context) {
+      this.logger.info("Initializing browser context");
+      this.context = await createBrowserContext();
+      const pages = this.context.pages();
+      this.page = pages.length > 0 ? pages[0]! : await this.context.newPage();
+      this.logger.info("Browser context initialized", { 
+        hasExistingPage: pages.length > 0 
+      });
+      this.isLoggedIn = false; // Reset login state
+    }
+  }
+
+  /**
+   * Check login status (only once per browser session)
+   */
+  private async ensureLoggedIn(platform: Platform): Promise<void> {
+    if (this.isLoggedIn) {
+      this.logger.debug("Already logged in, skipping login check");
+      return;
+    }
+
+    if (!this.page) {
+      throw new Error("Browser not initialized");
+    }
+
+    this.logger.info("Checking login status");
+    const scraper = createScraper(platform, this.page);
+    const status = await scraper.checkLoginStatus();
+    
+    this.logger.info("Login status check completed", { 
+      isLoggedIn: status.isLoggedIn, 
+      username: status.username 
+    });
+
+    if (!status.isLoggedIn) {
+      this.logger.error("Not logged in - aborting scrape");
+      throw new Error("Not logged in. Please login first.");
+    }
+
+    this.isLoggedIn = true;
   }
 
   async scrapeById(searchUrlId: number): Promise<ScrapeResult> {
@@ -39,7 +89,7 @@ export class ScraperService {
       platform: searchUrl.platform 
     });
 
-    return this.scrape(searchUrl.url, searchUrl.platform as Platform, searchUrlId);
+    return this.scrapeWithSession(searchUrl.url, searchUrl.platform as Platform, searchUrlId);
   }
 
   async scrapeByUrl(url: string, platform: Platform = "seek"): Promise<ScrapeResult> {
@@ -57,7 +107,7 @@ export class ScraperService {
       platform 
     });
 
-    return this.scrape(url, platform, searchUrlRecord.id!);
+    return this.scrapeWithSession(url, platform, searchUrlRecord.id!);
   }
 
   async scrapeAllEnabled(): Promise<ScrapeResult[]> {
@@ -65,6 +115,14 @@ export class ScraperService {
     
     const enabledUrls = await this.searchUrlRepo.getEnabledSearchUrls();
     this.logger.info("Found enabled URLs to scrape", { count: enabledUrls.length });
+
+    if (enabledUrls.length === 0) {
+      this.logger.info("No enabled URLs to scrape");
+      return [];
+    }
+
+    // Initialize browser once for all URLs
+    await this.ensureBrowser();
 
     const results: ScrapeResult[] = [];
 
@@ -76,7 +134,11 @@ export class ScraperService {
       });
 
       try {
-        const result = await this.scrapeById(url.id!);
+        const result = await this.scrapeWithSession(
+          url.url, 
+          url.platform as Platform, 
+          url.id!
+        );
         results.push(result);
         this.logger.info(`Completed scraping URL ${i + 1}/${enabledUrls.length}`, {
           searchUrlId: url.id,
@@ -91,7 +153,7 @@ export class ScraperService {
           searchUrlId: url.id,
           error: errorMessage
         });
-        // Re-throw the error to fail fast - don't continue with broken state
+        // Re-throw the error to fail fast
         throw error;
       }
     }
@@ -104,30 +166,31 @@ export class ScraperService {
     return results;
   }
 
-  private async scrape(url: string, platform: Platform, searchUrlId: number): Promise<ScrapeResult> {
-    this.logger.info("Starting scrape process", { url, platform, searchUrlId });
+  /**
+   * Scrape using existing browser session
+   */
+  private async scrapeWithSession(
+    url: string, 
+    platform: Platform, 
+    searchUrlId: number
+  ): Promise<ScrapeResult> {
+    this.logger.info("Starting scrape with session", { url, platform, searchUrlId });
     
     const errors: string[] = [];
     
-    this.logger.debug("Launching browser context");
-    const context = await createBrowserContext();
-    const pages = context.pages();
-    const page = pages.length > 0 ? pages[0]! : await context.newPage();
-    this.logger.debug("Browser context ready", { hasExistingPage: pages.length > 0 });
+    // Ensure browser is ready
+    await this.ensureBrowser();
+    await this.ensureLoggedIn(platform);
+
+    if (!this.page) {
+      throw new Error("Browser page not available");
+    }
 
     let scrapeSuccessful = false;
 
     try {
-      this.logger.info("Checking login status");
-      const scraper = createScraper(platform, page);
-      const status = await scraper.checkLoginStatus();
-      this.logger.info("Login status check completed", { isLoggedIn: status.isLoggedIn, username: status.username });
-
-      if (!status.isLoggedIn) {
-        this.logger.error("Not logged in - aborting scrape");
-        throw new Error("Not logged in. Please login first.");
-      }
-
+      const scraper = createScraper(platform, this.page);
+      
       this.logger.info("Starting search results scraping", { url });
       const result = await scraper.scrapeSearchResults(url);
       
@@ -262,26 +325,32 @@ export class ScraperService {
         error: error instanceof Error ? error.message : String(error)
       });
       throw error;
-    } finally {
-      this.logger.debug("Closing browser context");
+    }
+  }
+
+  /**
+   * Close browser context
+   */
+  async close(): Promise<void> {
+    if (this.context) {
+      this.logger.info("Closing browser context");
       try {
         // Add timeout to context.close() to prevent hanging
         await Promise.race([
-          context.close(),
+          this.context.close(),
           new Promise((_, reject) => 
             setTimeout(() => reject(new Error('Browser context close timeout')), 10000)
           )
         ]);
-        this.logger.debug("Browser context closed successfully");
+        this.logger.info("Browser context closed successfully");
       } catch (closeError) {
-        this.logger.error("Failed to close browser context (forcing exit)", closeError);
-        // Force exit if close hangs
-        process.exit(1);
-      }
-      
-      // If scrape failed, throw an error after cleanup
-      if (!scrapeSuccessful) {
-        this.logger.error("Scrape operation failed, check previous logs for details");
+        this.logger.error("Failed to close browser context", closeError);
+        // Don't force exit here, let the caller decide
+        throw closeError;
+      } finally {
+        this.context = null;
+        this.page = null;
+        this.isLoggedIn = false;
       }
     }
   }
