@@ -1,8 +1,8 @@
 // Database
 export {
   getDatabase,
-  createDatabase,
-  createMemoryDatabase,
+  clearDatabaseCache,
+  getCachedDatabasePaths,
   schema,
 } from "./src/db";
 
@@ -33,9 +33,6 @@ export { LogLevel } from "./src/types";
 
 // Browser
 export { createBrowserContext } from "./src/browser";
-
-// Config
-export { config } from "./src/config";
 
 // Scrapers
 export { createScraper, SeekScraper } from "./src/scrapers";

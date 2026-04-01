@@ -3,22 +3,20 @@ import type { Platform } from "./types";
 import { SQLiteJobRepository, SQLiteSearchUrlRepository } from "./repositories/";
 import { createBrowserContext } from "./browser";
 import { createScraper } from "./scrapers";
-import { config } from "./config";
 import { getDatabase } from "./db";
 import { analyzeJobPosting } from "./llm/analyzer";
 
 export async function scrape(
   url: string,
   platform: Platform = "seek",
+  databasePath?: string,
 ): Promise<void> {
-  const db = getDatabase();
+  // Use provided path or default (caller should provide path from config)
+  const db = getDatabase(databasePath || ":memory:");
   const jobRepo = new SQLiteJobRepository(db);
   const searchUrlRepo = new SQLiteSearchUrlRepository(db);
 
   console.log(`Starting scrape for: ${url}`);
-
-  // Initialize database
-  getDatabase();
 
   // Save search URL
   const searchUrlRecord = await searchUrlRepo.saveSearchUrl({
@@ -127,16 +125,6 @@ export async function scrape(
             completed_count: completedPostingIds.size + successCount,
             total_count: result.jobs.length,
           } as NewProgress);
-
-          // Delay between requests
-          if (i < newJobs.length - 1) {
-            const delay =
-              config.scraping.delayBetweenRequests.min +
-              Math.random() *
-                (config.scraping.delayBetweenRequests.max -
-                  config.scraping.delayBetweenRequests.min);
-            await new Promise((resolve) => setTimeout(resolve, delay));
-          }
         } else {
           console.log(`  ✗ No detail: ${detailResult.error}`);
         }

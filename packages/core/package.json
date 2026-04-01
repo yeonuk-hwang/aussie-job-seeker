@@ -8,9 +8,13 @@
     "test:watch": "bun test --watch tests/**/*.test.ts",
     "test:unit": "bun test tests/unit/**/*.test.ts",
     "test:integration": "bun test tests/integration/**/*.test.ts",
-    "test:e2e": "bun test tests/e2e/**/*.test.ts"
+    "test:e2e": "bun test tests/e2e/**/*.test.ts",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "drizzle-kit migrate",
+    "db:studio": "drizzle-kit studio"
   },
   "dependencies": {
+    "@job-seeker/config": "workspace:*",
     "@ai-sdk/google": "^3.0.54",
     "ai": "^6.0.141",
     "drizzle-orm": "^0.45.2",
