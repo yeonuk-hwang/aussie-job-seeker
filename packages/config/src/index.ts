@@ -1,0 +1,81 @@
+import { z } from "zod";
+import envPaths from "env-paths";
+import { join } from "path";
+
+const paths = envPaths("job-seeker", { suffix: "" });
+
+const configSchema = z.object({
+  nodeEnv: z.enum(["development", "production", "test"]).default("development"),
+  database: z.object({
+    path: z.string(),
+  }),
+  browser: z.object({
+    authSessionDir: z.string(),
+    timeout: z.number().default(60000),
+    elementTimeout: z.number().default(15000),
+    viewport: z.object({
+      width: z.number().default(1920),
+      height: z.number().default(1080),
+    }),
+  }),
+  llm: z.object({
+    apiKey: z.string().min(1, "GOOGLE_GENERATIVE_AI_API_KEY is required"),
+    model: z.string().default("gemini-3.1-flash-lite-preview"),
+  }),
+});
+
+export type AppConfig = z.infer<typeof configSchema>;
+
+function getDefaultDbPath(nodeEnv: string | undefined): string {
+  const isProd = nodeEnv === "production";
+  const suffix = isProd ? "prod" : "dev";
+  return join(paths.data, `jobs-${suffix}.sqlite`);
+}
+
+function getDefaultAuthDir(): string {
+  return join(paths.data, "auth-session");
+}
+
+function getEnv(key: string): string | undefined {
+  // Support both Bun and Node.js environments
+  if (typeof Bun !== 'undefined' && Bun.env) {
+    return Bun.env[key];
+  }
+  return process.env[key];
+}
+
+export function loadConfig(): AppConfig {
+  try {
+    const rawConfig = {
+      nodeEnv: getEnv('NODE_ENV'),
+      database: {
+        path: getEnv('DB_PATH') || getDefaultDbPath(getEnv('NODE_ENV')),
+      },
+      browser: {
+        authSessionDir: getEnv('AUTH_SESSION_DIR') || getDefaultAuthDir(),
+        timeout: getEnv('BROWSER_TIMEOUT') ? parseInt(getEnv('BROWSER_TIMEOUT')!, 10) : undefined,
+        elementTimeout: getEnv('ELEMENT_TIMEOUT') ? parseInt(getEnv('ELEMENT_TIMEOUT')!, 10) : undefined,
+        viewport: {
+          width: getEnv('VIEWPORT_WIDTH') ? parseInt(getEnv('VIEWPORT_WIDTH')!, 10) : undefined,
+          height: getEnv('VIEWPORT_HEIGHT') ? parseInt(getEnv('VIEWPORT_HEIGHT')!, 10) : undefined,
+        },
+      },
+      llm: {
+        apiKey: getEnv('GOOGLE_GENERATIVE_AI_API_KEY'),
+        model: getEnv('GOOGLE_GENERATIVE_AI_MODEL'),
+      },
+    };
+
+    return configSchema.parse(rawConfig);
+  } catch (error) {
+    if (error instanceof z.ZodError) {
+      const messages = error.errors.map((e: z.ZodIssue) => `  - ${e.path.join(".")}: ${e.message}`);
+      const errorMessage = `Configuration validation failed:\n${messages.join("\n")}`;
+      console.error(errorMessage);
+      throw new Error(errorMessage);
+    }
+    
+    console.error("Unexpected error during configuration loading:", error);
+    throw error instanceof Error ? error : new Error(String(error));
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "name": "@job-seeker/config",
+  "version": "1.0.0",
+  "type": "module",
+  "main": "src/index.ts",
+  "scripts": {
+    "test": "bun test src/**/*.test.ts"
+  },
+  "dependencies": {
+    "zod": "^3.23.8",
+    "env-paths": "^4.0.0"
+  }
+}

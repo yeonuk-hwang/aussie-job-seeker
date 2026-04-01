@@ -1,5 +1,9 @@
 node_modules/
 dist/
 .env
+.env.production
 .auth-session/
 /apps/cli/results
+
+# Keep the sample file for reference
+!.env.sample
