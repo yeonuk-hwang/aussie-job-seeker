@@ -2,7 +2,14 @@
 import meow from "meow";
 import { loadConfig } from "@job-seeker/config";
 import { createCore, LogLevel } from "@job-seeker/core";
-import { addUrl, listUrls, toggleUrl, deleteUrl, scrape, listJobs } from "./commands/index.js";
+import {
+  addUrl,
+  listUrls,
+  toggleUrl,
+  deleteUrl,
+  scrape,
+  listJobs,
+} from "./commands/index.js";
 
 const helpText = `
   Usage
@@ -61,9 +68,9 @@ async function main() {
   // Load configuration and create core
   const appConfig = loadConfig();
   const logLevel = cli.flags.verbose ? LogLevel.DEBUG : LogLevel.INFO;
-  const core = createCore({ 
+  const core = createCore({
     databasePath: appConfig.database.path,
-    logLevel 
+    logLevel,
   });
 
   switch (command) {
