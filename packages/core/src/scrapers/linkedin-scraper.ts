@@ -394,18 +394,23 @@ export class LinkedInScraper extends BaseScraper {
 
   private async hasNextPage(): Promise<boolean> {
     try {
-      // LinkedIn uses buttons for pagination
-      const nextButton = this.page.locator('button[aria-label="Next"], a[aria-label="Next"]');
+      // LinkedIn uses buttons for pagination with aria-label="View next page"
+      const nextButton = this.page.locator('button[aria-label="View next page"]').first();
       const count = await nextButton.count();
-      if (count === 0) return false;
+      if (count === 0) {
+        this.logger.debug('Next button not found');
+        return false;
+      }
 
       // Check if button is disabled
       const isDisabled = await nextButton.evaluate(el =>
         el.hasAttribute('disabled') ||
         el.getAttribute('aria-disabled') === 'true' ||
-        el.classList.contains('disabled')
+        el.classList.contains('disabled') ||
+        el.classList.contains('artdeco-button--disabled')
       );
 
+      this.logger.debug(`Next button found, disabled: ${isDisabled}`);
       return !isDisabled;
     } catch (error) {
       this.logger.debug('Error checking for next page', error);
@@ -417,17 +422,21 @@ export class LinkedInScraper extends BaseScraper {
     this.logger.debug('Navigating to next page');
 
     try {
-      const nextButton = this.page.locator('button[aria-label="Next"], a[aria-label="Next"]').first();
+      const nextButton = this.page.locator('button[aria-label="View next page"]').first();
+      
+      // Scroll the button into view
       await nextButton.scrollIntoViewIfNeeded();
-      await nextButton.click({ force: true });
+      
+      // Click the button
+      await nextButton.click();
 
-      // Wait for new content to load
-      await this.page.waitForTimeout(3000);
+      // Wait for page to load - LinkedIn reloads the job list
+      await this.page.waitForTimeout(4000);
 
       // Wait for job cards to appear
       await this.page.waitForSelector('[data-job-id]', { timeout: 15000 });
 
-      // Additional wait for dynamic content
+      // Additional wait for dynamic content to settle
       await this.randomDelay(
         SCRAPING_CONFIG.scraping.delayPageNavigation.min,
         SCRAPING_CONFIG.scraping.delayPageNavigation.max
