@@ -308,6 +308,9 @@ export class LinkedInScraper extends BaseScraper {
   }
 
   private async extractJobsFromSearchPage(): Promise<ScrapedJob[]> {
+    // First, scroll to load all lazy-loaded content
+    await this.scrollToLoadAllJobs();
+
     const jobCards = await this.page.locator('[data-job-id]').all();
     const jobs: ScrapedJob[] = [];
 
@@ -326,6 +329,65 @@ export class LinkedInScraper extends BaseScraper {
     }
 
     return jobs;
+  }
+
+  private async scrollToLoadAllJobs(): Promise<void> {
+    this.logger.debug('Scrolling to load all jobs on current page');
+
+    // Find the left panel scroll container info
+    const panelInfo = await this.page.evaluate(() => {
+      const all = document.querySelectorAll('*');
+      for (const el of all) {
+        const style = window.getComputedStyle(el);
+        if (style.overflowY === 'auto' || style.overflowY === 'scroll') {
+          const rect = el.getBoundingClientRect();
+          // Left panel: left side of screen, reasonable width and height
+          if (rect.left < window.innerWidth / 2 && rect.width > 300 && rect.height > 300 && el.scrollHeight > el.clientHeight) {
+            return {
+              scrollH: el.scrollHeight,
+              clientH: el.clientHeight,
+              maxScroll: el.scrollHeight - el.clientHeight,
+            };
+          }
+        }
+      }
+      return null;
+    });
+
+    if (!panelInfo || panelInfo.maxScroll <= 0) {
+      this.logger.debug('No scrollable panel found');
+      return;
+    }
+
+    this.logger.debug(`Panel: scrollH=${panelInfo.scrollH}, clientH=${panelInfo.clientH}, maxScroll=${panelInfo.maxScroll}`);
+
+    // Scroll gradually from top to bottom to trigger lazy loading
+    const totalSteps = 15;
+    const step = panelInfo.maxScroll / totalSteps;
+
+    for (let i = 0; i <= totalSteps; i++) {
+      const scrollTop = Math.min(i * step, panelInfo.maxScroll);
+
+      await this.page.evaluate((pos) => {
+        const all = document.querySelectorAll('*');
+        for (const el of all) {
+          const style = window.getComputedStyle(el);
+          if (style.overflowY === 'auto' || style.overflowY === 'scroll') {
+            const rect = el.getBoundingClientRect();
+            if (rect.left < window.innerWidth / 2 && rect.width > 300 && rect.height > 300 && el.scrollHeight > el.clientHeight) {
+              el.scrollTop = pos;
+              el.dispatchEvent(new Event('scroll', { bubbles: true }));
+              return;
+            }
+          }
+        }
+      }, scrollTop);
+
+      await this.page.waitForTimeout(1500);
+    }
+
+    const finalCount = await this.page.locator('[data-job-id]').count();
+    this.logger.debug(`Finished scrolling, total jobs: ${finalCount}`);
   }
 
   private async extractJobFromCard(card: any): Promise<ScrapedJob | null> {
