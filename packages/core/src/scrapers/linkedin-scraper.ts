@@ -334,15 +334,33 @@ export class LinkedInScraper extends BaseScraper {
       if (!jobId) return null;
 
       // Get the link element which contains both URL and title
-      const linkEl = card.locator('a[href*="/jobs/view"]').first();
-      const href = await linkEl.getAttribute('href');
+      // First check if link exists to avoid timeout
+      const linkLocator = card.locator('a[href*="/jobs/view"]').first();
+      const linkCount = await linkLocator.count();
+      
+      if (linkCount === 0) {
+        this.logger.debug(`No link found for job ${jobId}`);
+        return null;
+      }
 
-      if (!href) return null;
+      // Get href with shorter timeout
+      let href: string | null = null;
+      try {
+        href = await linkLocator.getAttribute('href', { timeout: 5000 });
+      } catch (e) {
+        this.logger.debug(`Timeout getting href for job ${jobId}`);
+        return null;
+      }
+
+      if (!href) {
+        this.logger.debug(`No href found for job ${jobId}`);
+        return null;
+      }
 
       // Extract title - try aria-label first, then strong element, then link text
       let title = '';
       try {
-        const ariaLabel = await linkEl.getAttribute('aria-label');
+        const ariaLabel = await linkLocator.getAttribute('aria-label', { timeout: 3000 });
         if (ariaLabel) {
           title = ariaLabel.trim();
         }
@@ -352,7 +370,7 @@ export class LinkedInScraper extends BaseScraper {
 
       if (!title) {
         try {
-          const strongText = await card.locator('strong').first().textContent();
+          const strongText = await card.locator('strong').first().textContent({ timeout: 3000 });
           if (strongText) {
             title = strongText.trim();
           }
@@ -362,22 +380,31 @@ export class LinkedInScraper extends BaseScraper {
       }
 
       if (!title) {
-        const linkText = await linkEl.textContent();
-        // Get first non-empty line
-        const lines = linkText?.split('\n').map((l: string) => l.trim()).filter((l: string) => l.length > 0);
-        title = lines?.[0] || '';
+        try {
+          const linkText = await linkLocator.textContent({ timeout: 3000 });
+          // Get first non-empty line
+          const lines = linkText?.split('\n').map((l: string) => l.trim()).filter((l: string) => l.length > 0);
+          title = lines?.[0] || '';
+        } catch (e) {
+          this.logger.debug(`Could not extract title for job ${jobId}`);
+        }
       }
 
       // Get company name
-      const companyEl = card.locator('.artdeco-entity-lockup__subtitle, [class*="company"]').first();
-      let companyName = await companyEl.textContent().catch(() => null);
-      companyName = companyName?.trim() || null;
+      let companyName: string | null = null;
+      try {
+        const companyEl = card.locator('.artdeco-entity-lockup__subtitle, [class*="company"]').first();
+        companyName = await companyEl.textContent({ timeout: 3000 });
+        companyName = companyName?.trim() || null;
+      } catch (e) {
+        // Company name is optional
+      }
 
       // Build full URL
       const fullUrl = href.startsWith('http') ? href : `https://www.linkedin.com${href}`;
 
       // Clean up URL - remove query parameters for posting_id extraction
-      const cleanUrl = fullUrl.split('?')[0];
+      const cleanUrl = fullUrl.split('?')[0] || fullUrl;
 
       return {
         platform: "linkedin",
@@ -387,7 +414,7 @@ export class LinkedInScraper extends BaseScraper {
         posting_id: jobId,
       };
     } catch (error) {
-      this.logger.error('Error extracting job card', error);
+      this.logger.debug(`Error extracting job card: ${error}`);
       return null;
     }
   }
@@ -423,24 +450,27 @@ export class LinkedInScraper extends BaseScraper {
 
     try {
       const nextButton = this.page.locator('button[aria-label="View next page"]').first();
-      
+
       // Scroll the button into view
       await nextButton.scrollIntoViewIfNeeded();
-      
+
       // Click the button
       await nextButton.click();
 
       // Wait for page to load - LinkedIn reloads the job list
-      await this.page.waitForTimeout(4000);
+      // Use a longer initial wait for the page transition
+      await this.page.waitForTimeout(5000);
 
-      // Wait for job cards to appear
-      await this.page.waitForSelector('[data-job-id]', { timeout: 15000 });
+      // Wait for job cards to appear and stabilize
+      await this.page.waitForSelector('[data-job-id]', { timeout: 20000 });
 
-      // Additional wait for dynamic content to settle
-      await this.randomDelay(
-        SCRAPING_CONFIG.scraping.delayPageNavigation.min,
-        SCRAPING_CONFIG.scraping.delayPageNavigation.max
-      );
+      // Additional wait for all dynamic content (links, images) to load
+      await this.page.waitForTimeout(3000);
+
+      // Wait for job card links to be available
+      await this.page.waitForSelector('[data-job-id] a[href*="/jobs/view"]', { timeout: 10000 }).catch(() => {
+        this.logger.debug('Job card links not fully loaded yet, continuing anyway');
+      });
 
       this.logger.debug('Successfully navigated to next page');
     } catch (error) {
