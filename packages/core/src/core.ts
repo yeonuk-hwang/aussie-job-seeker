@@ -158,6 +158,17 @@ export class JobSeekerCore {
       throw error;
     }
   }
+
+  async close(): Promise<void> {
+    this.logger.info("close called");
+    try {
+      await this.scraperService.close();
+      this.logger.info("close completed");
+    } catch (error) {
+      this.logger.error("close failed", error);
+      throw error;
+    }
+  }
 }
 
 export function createCore(config: CoreConfig): JobSeekerCore {

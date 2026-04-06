@@ -107,12 +107,18 @@ async function main() {
     }
 
     case "scrape": {
-      const id = args[0] ? parseInt(args[0], 10) : undefined;
-      if (args[0] && isNaN(id!)) {
-        console.error("✗ Invalid ID");
+      const ids = args.map((arg) => parseInt(arg, 10)).filter((n) => !isNaN(n));
+      if (args.length > 0 && ids.length === 0) {
+        console.error("✗ Invalid ID(s)");
         process.exit(1);
       }
-      await scrape(core, id);
+      if (ids.length === 1) {
+        await scrape(core, ids[0]);
+      } else if (ids.length > 1) {
+        await scrape(core, undefined, ids);
+      } else {
+        await scrape(core);
+      }
       break;
     }
 

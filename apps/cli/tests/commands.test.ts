@@ -1,5 +1,5 @@
-import { describe, it, expect, beforeEach, afterEach } from "bun:test";
-import { addUrl, listUrls, toggleUrl, deleteUrl, listJobs } from "../src/commands/index.js";
+import { describe, it, expect, beforeEach, afterEach, mock } from "bun:test";
+import { addUrl, listUrls, toggleUrl, deleteUrl, listJobs, scrape } from "../src/commands/index.js";
 import type { JobSeekerCore } from "@job-seeker/core";
 
 // Mock console methods
@@ -182,6 +182,66 @@ describe("CLI Commands", () => {
       await listJobs(mockCore);
 
       expect(mockConsoleLog.some((log) => log.includes("No jobs found"))).toBe(true);
+    });
+  });
+
+  describe("scrape", () => {
+    const mockScrapeResult = {
+      searchUrlId: 1,
+      totalFound: 5,
+      newJobsCount: 3,
+      savedCount: 3,
+      errors: [],
+    };
+
+    let closeSpy: ReturnType<typeof mock>;
+    let scrapeSpy: ReturnType<typeof mock>;
+    let scrapeAllSpy: ReturnType<typeof mock>;
+
+    beforeEach(() => {
+      closeSpy = mock(async () => {});
+      scrapeSpy = mock(async (id: number) => mockScrapeResult);
+      scrapeAllSpy = mock(async () => [mockScrapeResult]);
+
+      mockCore.scrape = scrapeSpy as any;
+      mockCore.scrapeAllEnabled = scrapeAllSpy as any;
+      mockCore.close = closeSpy as any;
+    });
+
+    it("should scrape a single ID and close", async () => {
+      await scrape(mockCore, 1);
+
+      expect(mockConsoleLog.some((log) => log.includes("Scraped URL 1"))).toBe(true);
+      expect(closeSpy.mock.calls.length).toBe(1);
+    });
+
+    it("should scrape multiple IDs (25, 26) and close once", async () => {
+      await scrape(mockCore, undefined, [25, 26]);
+
+      expect(scrapeSpy.mock.calls.length).toBe(2);
+      expect(closeSpy.mock.calls.length).toBe(1);
+    });
+
+    it("should scrape all enabled URLs when no ID provided and close", async () => {
+      await scrape(mockCore);
+
+      expect(scrapeAllSpy.mock.calls.length).toBe(1);
+      expect(closeSpy.mock.calls.length).toBe(1);
+    });
+
+    it("should always close even when scrape throws", async () => {
+      scrapeSpy = mock(async () => {
+        throw new Error("Scrape failed");
+      });
+      mockCore.scrape = scrapeSpy as any;
+
+      try {
+        await scrape(mockCore, 1);
+      } catch {
+        // Expected
+      }
+
+      expect(closeSpy.mock.calls.length).toBe(1);
     });
   });
 });

@@ -78,9 +78,21 @@ export async function deleteUrl(core: JobSeekerCore, ids: number[]): Promise<voi
   }
 }
 
-export async function scrape(core: JobSeekerCore, id?: number): Promise<void> {
-  if (id !== undefined) {
-    try {
+export async function scrape(core: JobSeekerCore, id?: number, ids?: number[]): Promise<void> {
+  try {
+    if (ids !== undefined && ids.length > 0) {
+      for (const targetId of ids) {
+        const result = await core.scrape(targetId);
+        console.log(`✓ Scraped URL ${targetId}:`);
+        console.log(`  Total found: ${result.totalFound}`);
+        console.log(`  New jobs: ${result.newJobsCount}`);
+        console.log(`  Saved: ${result.savedCount}`);
+        if (result.errors.length > 0) {
+          console.log(`  Errors: ${result.errors.length}`);
+          result.errors.forEach((e) => console.log(`    - ${e}`));
+        }
+      }
+    } else if (id !== undefined) {
       const result = await core.scrape(id);
       console.log(`✓ Scraped URL ${id}:`);
       console.log(`  Total found: ${result.totalFound}`);
@@ -90,12 +102,7 @@ export async function scrape(core: JobSeekerCore, id?: number): Promise<void> {
         console.log(`  Errors: ${result.errors.length}`);
         result.errors.forEach((e) => console.log(`    - ${e}`));
       }
-    } catch (error) {
-      console.error("✗ Failed to scrape:", error);
-      process.exit(1);
-    }
-  } else {
-    try {
+    } else {
       const results = await core.scrapeAllEnabled();
       console.log(`✓ Scraped ${results.length} URL(s):`);
       for (const result of results) {
@@ -104,10 +111,9 @@ export async function scrape(core: JobSeekerCore, id?: number): Promise<void> {
           console.log(`    Errors: ${result.errors.join(", ")}`);
         }
       }
-    } catch (error) {
-      console.error("✗ Failed to scrape:", error);
-      process.exit(1);
     }
+  } finally {
+    await core.close();
   }
 }
 
