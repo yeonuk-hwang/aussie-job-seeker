@@ -9,8 +9,6 @@
   "scripts": {
     "cli": "NODE_ENV=production bun run apps/cli/src/index.ts",
     "cli:dev": "NODE_ENV=development bun run apps/cli/src/index.ts",
-    "tui": "NODE_ENV=production bun run apps/tui/src/index.tsx",
-    "tui:dev": "NODE_ENV=development bun run apps/tui/src/index.tsx",
     "test": "bun test packages/**/tests/**/*.test.ts apps/**/tests/**/*.test.ts packages/**/src/**/*.test.ts",
     "test:core": "bun test packages/core/tests/**/*.test.ts",
     "test:config": "bun test packages/config/src/index.test.ts",

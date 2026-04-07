@@ -1,5 +1,11 @@
-import type { JobSeekerCore } from "@job-seeker/core";
+import type { JobSeekerCore, Job } from "@job-seeker/core";
+import { getQueryByAlias, listQueryAliases } from "@job-seeker/core";
 import Table from "cli-table3";
+import { spawn } from "child_process";
+import { writeFileSync, mkdtempSync, rmSync } from "fs";
+import { tmpdir } from "os";
+import { join } from "path";
+import { formatJobLine, formatJobPreview } from "../lib/job-format.js";
 
 interface AddUrlArgs {
   url: string;
@@ -145,4 +151,198 @@ export async function listJobs(core: JobSeekerCore): Promise<void> {
     console.error("✗ Failed to list jobs:", error);
     process.exit(1);
   }
+}
+
+export interface ListOptions {
+  alias?: string;
+  sql?: string;
+}
+
+export async function list(core: JobSeekerCore, opts: ListOptions = {}): Promise<void> {
+  try {
+    let sql: string | null = null;
+
+    if (opts.sql) {
+      sql = opts.sql;
+    } else if (opts.alias) {
+      sql = getQueryByAlias(opts.alias);
+      if (!sql) {
+        console.error(`✗ Unknown query alias: ${opts.alias}`);
+        console.log("Available aliases: " + listQueryAliases().join(", "));
+        await core.close();
+        process.exit(1);
+      }
+    }
+
+    if (sql) {
+      const jobs = await core.listJobsByQuery(sql);
+      await runFzf(jobs, core);
+    } else {
+      await selectQueryFromFzf(core);
+    }
+  } catch (error) {
+    console.error("✗ Failed to list:", error);
+    await core.close();
+    process.exit(1);
+  }
+}
+
+async function selectQueryFromFzf(core: JobSeekerCore): Promise<void> {
+  const aliases = listQueryAliases();
+  if (aliases.length === 0) {
+    console.log("No saved queries found. Use --sql to run a direct query.");
+    await core.close();
+    return;
+  }
+
+  const lines = aliases.map((a) => a);
+  const input = lines.join("\n");
+
+  const selected = await runFzfSelect(input);
+  if (!selected) {
+    await core.close();
+    return;
+  }
+
+  const sql = getQueryByAlias(selected);
+  if (!sql) {
+    console.error(`✗ Query not found: ${selected}`);
+    await core.close();
+    return;
+  }
+
+  const jobs = await core.listJobsByQuery(sql);
+  await runFzf(jobs, core);
+}
+
+function runFzfSelect(input: string): Promise<string | null> {
+  return new Promise((resolve) => {
+    const fzf = spawn("fzf", ["--prompt=Select query> "], {
+      stdio: ["pipe", "pipe", "inherit"],
+    });
+
+    fzf.stdin.write(input);
+    fzf.stdin.end();
+
+    let output = "";
+    fzf.stdout.on("data", (data) => {
+      output += data.toString();
+    });
+
+    fzf.on("close", (code) => {
+      if (code === 0 && output.trim()) {
+        resolve(output.trim());
+      } else {
+        resolve(null);
+      }
+    });
+  });
+}
+
+async function runFzf(jobs: Job[], core: JobSeekerCore): Promise<void> {
+  if (jobs.length === 0) {
+    console.log("No jobs found for this query.");
+    await core.close();
+    return;
+  }
+
+  const lines = jobs.map((job) => {
+    const formatted = formatJobLine(job);
+    return `${job.id}\t${formatted}`;
+  });
+  const input = lines.join("\n");
+
+  // Write job data and preview script to temp dir
+  const tempDir = mkdtempSync(join(tmpdir(), "job-list-"));
+  const dataFile = join(tempDir, "jobs.json");
+  const previewScript = join(tempDir, "preview.ts");
+
+  writeFileSync(dataFile, JSON.stringify(jobs), "utf-8");
+
+  const previewScriptContent = `#!/usr/bin/env bun
+import { readFileSync } from "fs";
+const jobId = parseInt(process.argv[2] || "0", 10);
+const dataFile = process.argv[3];
+if (!jobId || !dataFile) { process.exit(0); }
+let jobs;
+try { jobs = JSON.parse(readFileSync(dataFile, "utf-8")); } catch { process.exit(0); }
+const job = jobs.find((j) => j.id === jobId);
+if (!job) { console.log("Job not found"); process.exit(0); }
+const lines = [];
+lines.push("Position: " + (job.position || "N/A"));
+lines.push("");
+lines.push("Company: " + (job.company_name || "N/A"));
+lines.push("Platform: " + (job.platform || "N/A"));
+const loc = job.location_city ? job.location_city + (job.location_suburb ? " (" + job.location_suburb + ")" : "") : "N/A";
+lines.push("Location: " + loc);
+lines.push("Work Type: " + (job.work_type ? job.work_type.replace(/_/g, " ") : "N/A"));
+lines.push("Work Model: " + (job.work_model ? job.work_model.replace(/_/g, " ") : "N/A"));
+lines.push("Posted: " + (job.posted_at || "N/A"));
+lines.push("");
+if (job.company_summary) { lines.push("Company Summary:"); lines.push(job.company_summary); lines.push(""); }
+if (job.position_summary) { lines.push("Position Summary:"); lines.push(job.position_summary); lines.push(""); }
+if (job.requirements_summary) { lines.push("Requirements:"); lines.push(job.requirements_summary); lines.push(""); }
+if (job.tech_stack) {
+  lines.push("Tech Stack:");
+  try { const t = JSON.parse(job.tech_stack); lines.push(Array.isArray(t) ? t.join(", ") : job.tech_stack); } catch { lines.push(job.tech_stack); }
+  lines.push("");
+}
+lines.push("URL: " + (job.url || "N/A"));
+console.log(lines.join("\\n"));
+`;
+  writeFileSync(previewScript, previewScriptContent, "utf-8");
+
+  const fzf = spawn(
+    "fzf",
+    [
+      "--delimiter=\\t",
+      "--with-nth=2..",
+      "--preview", `bun ${previewScript} {1} ${dataFile}`,
+      "--preview-window=right:50%:wrap:hidden",
+      "--bind=ctrl-/:toggle-preview",
+      "--header=Type to filter, Enter to open URL, Ctrl-/ to preview, Esc to quit",
+      "--prompt=> ",
+    ],
+    {
+      stdio: ["pipe", "pipe", "inherit"],
+    },
+  );
+
+  fzf.stdin.write(input);
+  fzf.stdin.end();
+
+  let output = "";
+  fzf.stdout.on("data", (data) => {
+    output += data.toString();
+  });
+
+  await new Promise<void>((resolve) => {
+    fzf.on("close", () => resolve());
+  });
+
+  try {
+    rmSync(tempDir, { recursive: true, force: true });
+  } catch {
+    // ignore
+  }
+
+  const selectedLine = output.trim();
+  if (selectedLine) {
+    const selectedId = parseInt(selectedLine.split("\t")[0]!, 10);
+    const job = jobs.find((j) => j.id === selectedId);
+    if (job) {
+      const command =
+        process.platform === "darwin"
+          ? "open"
+          : process.platform === "win32"
+            ? "start"
+            : "xdg-open";
+      spawn(command, [job.url], {
+        detached: true,
+        stdio: "ignore",
+      }).unref();
+    }
+  }
+
+  await core.close();
 }

@@ -1,0 +1,5 @@
+{
+  "recent": "SELECT * FROM jobs WHERE is_filtered = 0 ORDER BY created_at DESC LIMIT 100",
+  "remote": "SELECT * FROM jobs WHERE is_filtered = 0 AND work_model = 'remote' ORDER BY posted_at DESC",
+  "newest": "SELECT * FROM jobs WHERE is_filtered = 0 ORDER BY posted_at DESC LIMIT 50"
+}

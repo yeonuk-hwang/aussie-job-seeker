@@ -26,3 +26,7 @@ export type {
 // Service Types
 export type { SearchUrlInput } from "./src/services/search-url.service";
 export type { ScrapeResult } from "./src/services/scraper.service";
+
+// Query Service
+export { loadSavedQueries, getQueryByAlias, listQueryAliases } from "./src/services/query.service";
+export type { SavedQuery } from "./src/services/query.service";

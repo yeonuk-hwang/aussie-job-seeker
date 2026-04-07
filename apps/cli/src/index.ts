@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 import meow from "meow";
 import { loadConfig } from "@job-seeker/config";
-import { createCore, LogLevel } from "@job-seeker/core";
+import { createCore, LogLevel, listQueryAliases } from "@job-seeker/core";
 import {
   addUrl,
   listUrls,
@@ -9,6 +9,7 @@ import {
   deleteUrl,
   scrape,
   listJobs,
+  list,
 } from "./commands/index.js";
 
 const helpText = `
@@ -21,9 +22,14 @@ const helpText = `
     toggle-url <id>    Toggle URL enabled status
     delete-url <ids>   Delete one or more URLs
     scrape [id]        Scrape all enabled URLs or specific URL
-    list-jobs          List all jobs
+    list-jobs          List all jobs (simple table)
+    list [alias]       List jobs via fzf with saved queries or direct SQL
 
-  Options
+  List Options
+    --query, -q        Saved query alias (e.g. recent, remote, newest)
+    --sql, -s          Direct SQL query (full SELECT statement)
+
+  Other Options
     --title, -t        Title for the search URL (add-url only)
     --verbose, -v      Enable verbose logging (DEBUG level)
     --help, -h         Show help
@@ -31,12 +37,12 @@ const helpText = `
 
   Examples
     $ job-seeker add-url https://seek.com.au/jobs --title "Software Jobs"
-    $ job-seeker list-urls
-    $ job-seeker toggle-url 1
-    $ job-seeker delete-url 1 2 3
+    $ job-seeker list                     # fzf select from saved queries
+    $ job-seeker list -q remote           # run saved query
+    $ job-seeker list -s "SELECT * FROM jobs WHERE is_filtered = 0 ORDER BY posted_at DESC LIMIT 20"
+    $ job-seeker list-jobs                # simple table output
     $ job-seeker scrape --verbose
     $ job-seeker scrape 1
-    $ job-seeker list-jobs
 `;
 
 const cli = meow(helpText, {
@@ -49,6 +55,14 @@ const cli = meow(helpText, {
     verbose: {
       type: "boolean",
       shortFlag: "v",
+    },
+    query: {
+      type: "string",
+      shortFlag: "q",
+    },
+    sql: {
+      type: "string",
+      shortFlag: "s",
     },
     help: {
       type: "boolean",
@@ -125,6 +139,15 @@ async function main() {
     case "list-jobs":
       await listJobs(core);
       break;
+
+    case "list": {
+      const aliasArg = args[0];
+      await list(core, {
+        alias: cli.flags.query || aliasArg,
+        sql: cli.flags.sql,
+      });
+      break;
+    }
 
     default:
       console.error(`✗ Unknown command: ${command}`);

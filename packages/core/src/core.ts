@@ -6,6 +6,7 @@ import { ScraperService, type ScrapeResult } from "./services/scraper.service";
 import { createLogger, Logger } from "./services/logger.service";
 import type { SearchUrl, Job } from "./schema";
 import { LogLevel } from "./types";
+import { Database } from "bun:sqlite";
 
 export interface CoreConfig {
   databasePath: string;
@@ -26,6 +27,7 @@ export class JobSeekerCore {
   private jobService: JobService;
   private scraperService: ScraperService;
   private logger: Logger;
+  private databasePath: string;
 
   constructor(config: CoreConfig) {
     // Configure logger first
@@ -34,6 +36,7 @@ export class JobSeekerCore {
     }
     
     this.logger = createLogger("JobSeekerCore");
+    this.databasePath = config.databasePath;
     this.logger.info("Initializing JobSeekerCore", { databasePath: config.databasePath });
 
     this.logger.debug("Creating database connection");
@@ -166,6 +169,21 @@ export class JobSeekerCore {
       this.logger.info("close completed");
     } catch (error) {
       this.logger.error("close failed", error);
+      throw error;
+    }
+  }
+
+  // Raw SQL query - returns jobs matching the query
+  async listJobsByQuery(sql: string): Promise<Job[]> {
+    this.logger.info("listJobsByQuery called", { sql });
+    try {
+      const sqlite = new Database(this.databasePath);
+      const rows = sqlite.query(sql).all() as Job[];
+      sqlite.close();
+      this.logger.info("listJobsByQuery completed", { count: rows.length });
+      return rows;
+    } catch (error) {
+      this.logger.error("listJobsByQuery failed", { sql, error });
       throw error;
     }
   }
