@@ -13,6 +13,7 @@ You must evaluate the job description with extreme strictness. Set 'isFiltered' 
    -> ⚠️ CRITICAL EXCEPTION FOR RULE 2: DO NOT filter the job if the text merely contains platform boilerplate questions such as "The application process includes the mandatory screening question: 'Which of the following statements best describes your right to work in Australia?'". Merely asking the candidate about their visa status is a standard survey, NOT a strict rejection criteria. Only filter if the EMPLOYER'S actual description explicitly rejects unsponsored candidates.
 3. SECURITY_CLEARANCE: The job mentions requiring a Security Clearance (e.g., NV1, NV2, Baseline, TSPV, AGSVA).
 4. LOCATION_MODEL: The job is located outside of Adelaide (e.g., Sydney, Melbourne, Brisbane) AND requires the candidate to be "On-Site" or "Hybrid". Only allow interstate jobs if they are strictly "Fully Remote".
+5. NON_SOFTWARE_ENGINEERING: The job is NOT related to Software Engineering, IT, or Technology roles. This includes but is not limited to: Mining operations, civil/mechanical engineering for construction, site management, trades (electricians, plumbers), hospitality, retail, healthcare, administration, etc. The role must be primarily focused on software development, DevOps, data engineering, cloud infrastructure, cybersecurity, or similar IT/tech disciplines.
 
 EXTRACTION GUIDELINES:
 - Be concise but highly informative in your summaries.

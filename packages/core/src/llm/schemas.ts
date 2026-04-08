@@ -6,6 +6,7 @@ export const FilterCategoryEnum = z.enum([
   "REQUIRES_WORKING_RIGHTS",
   "SECURITY_CLEARANCE",
   "LOCATION_MODEL",
+  "NON_SOFTWARE_ENGINEERING",
 ]);
 
 // Work type enum

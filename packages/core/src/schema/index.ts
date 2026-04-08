@@ -46,11 +46,15 @@ export const jobs = sqliteTable(
         "CITIZENSHIP_OR_PR",
         "REQUIRES_WORKING_RIGHTS", 
         "SECURITY_CLEARANCE",
-        "LOCATION_MODEL"
+        "LOCATION_MODEL",
+        "NON_SOFTWARE_ENGINEERING",
       ]
     }),
     filter_explanation: text("filter_explanation"),
-    
+
+    // Application tracking
+    applied_at: integer("applied_at", { mode: "timestamp" }),
+
     // Analysis metadata
     analyzed_at: integer("analyzed_at", { mode: "timestamp" }),
     created_at: integer("created_at", { mode: "timestamp" }).$defaultFn(
@@ -139,4 +143,5 @@ export type FilterCategory =
   | "CITIZENSHIP_OR_PR" 
   | "REQUIRES_WORKING_RIGHTS" 
   | "SECURITY_CLEARANCE" 
-  | "LOCATION_MODEL";
+  | "LOCATION_MODEL"
+  | "NON_SOFTWARE_ENGINEERING";
