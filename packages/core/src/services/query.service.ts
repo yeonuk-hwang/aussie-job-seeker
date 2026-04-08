@@ -27,25 +27,26 @@ function buildExclusionClause(): string {
 }
 
 function applyExclusions(sql: string): string {
-  // Simple heuristic: if there's a WHERE clause, add exclusions before ORDER BY, GROUP BY, LIMIT, or end
   const exclusionClause = buildExclusionClause();
   if (!exclusionClause) return sql;
 
-  // Find WHERE clause position
   const whereMatch = sql.match(/\bWHERE\b/i);
-  if (!whereMatch) return sql; // No WHERE, can't safely add
+  if (!whereMatch) return sql;
 
-  // Find position to insert (before ORDER BY, GROUP BY, LIMIT, or end)
-  const insertPositions = [
-    sql.match(/\bORDER\s+BY\b/i)?.index,
-    sql.match(/\bGROUP\s+BY\b/i)?.index,
-    sql.match(/\bLIMIT\b/i)?.index,
-    sql.match(/\bOFFSET\b/i)?.index,
-    sql.length,
-  ].filter((i) => i !== undefined) as number[];
+  const patterns = [/\bORDER\s+BY\b/i, /\bGROUP\s+BY\b/i, /\bLIMIT\b/i, /\bOFFSET\b/i];
+  let insertPos = sql.length;
+  for (const pattern of patterns) {
+    const match = sql.match(pattern);
+    if (match && match.index! < insertPos) {
+      insertPos = match.index!;
+    }
+  }
 
-  const insertPos = Math.min(...insertPositions);
-  return sql.slice(0, insertPos) + exclusionClause + sql.slice(insertPos);
+  // Ensure a space before the keyword we're inserting before
+  const before = sql.slice(0, insertPos);
+  const after = sql.slice(insertPos);
+  const spacer = before.endsWith(" ") ? "" : " ";
+  return before + spacer + exclusionClause.trim() + " " + after;
 }
 
 export function loadSavedQueries(): SavedQuery[] {
