@@ -1,6 +1,7 @@
 import type { Job } from "@job-seeker/core";
 
 export function formatJobLine(job: Job): string {
+  const applied = job.applied_at ? "[✓] " : "[ ] ";
   const platform = (job.platform || "N/A").padEnd(8);
   const company = truncate(job.company_name || "Unknown", 18).padEnd(20);
   const position = truncate(job.position || "N/A", 30).padEnd(32);
@@ -9,12 +10,13 @@ export function formatJobLine(job: Job): string {
   const workModel = truncate(formatWorkModel(job.work_model), 12).padEnd(14);
   const date = formatPostedDate(job.posted_at);
 
-  return `${platform} │ ${company} │ ${position} │ ${city} │ ${workType} │ ${workModel} │ ${date}`;
+  return `${applied}${platform} │ ${company} │ ${position} │ ${city} │ ${workType} │ ${workModel} │ ${date}`;
 }
 
 export function formatJobPreview(job: Job): string {
   const lines: string[] = [];
-  lines.push(`Position: ${job.position || "N/A"}`);
+  const appliedText = job.applied_at ? `[✓ APPLIED on ${new Date(job.applied_at).toLocaleDateString()}]` : "[ ] Not applied yet";
+  lines.push(`${appliedText} ${job.position || "N/A"}`);
   lines.push("");
   lines.push(`Company: ${job.company_name || "N/A"}`);
   lines.push(`Platform: ${job.platform || "N/A"}`);
@@ -22,8 +24,12 @@ export function formatJobPreview(job: Job): string {
     ? `${job.location_city}${job.location_suburb ? ` (${job.location_suburb})` : ""}`
     : "N/A";
   lines.push(`Location: ${loc}`);
-  lines.push(`Work Type: ${job.work_type ? job.work_type.replace(/_/g, " ") : "N/A"}`);
-  lines.push(`Work Model: ${job.work_model ? job.work_model.replace(/_/g, " ") : "N/A"}`);
+  lines.push(
+    `Work Type: ${job.work_type ? job.work_type.replace(/_/g, " ") : "N/A"}`,
+  );
+  lines.push(
+    `Work Model: ${job.work_model ? job.work_model.replace(/_/g, " ") : "N/A"}`,
+  );
   lines.push(`Posted: ${job.posted_at || "N/A"}`);
   lines.push("");
   if (job.company_summary) {
@@ -70,10 +76,16 @@ function formatPostedDate(postedAt: string | null): string {
 
 function formatWorkType(workType: string | null): string {
   if (!workType) return "N/A";
-  return workType.replace(/_/g, " ").toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
+  return workType
+    .replace(/_/g, " ")
+    .toLowerCase()
+    .replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
 function formatWorkModel(workModel: string | null): string {
   if (!workModel) return "N/A";
-  return workModel.replace(/_/g, " ").toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
+  return workModel
+    .replace(/_/g, " ")
+    .toLowerCase()
+    .replace(/\b\w/g, (c) => c.toUpperCase());
 }

@@ -60,17 +60,59 @@ export class JobService {
 
   async listFiltered(): Promise<Job[]> {
     this.logger.debug("Listing filtered jobs");
-    
+
     try {
       const jobs = await this.repository.getAllJobs();
       const filtered = jobs.filter((j) => j.is_filtered);
-      this.logger.info("Retrieved filtered jobs", { 
-        total: jobs.length, 
-        filtered: filtered.length 
+      this.logger.info("Retrieved filtered jobs", {
+        total: jobs.length,
+        filtered: filtered.length,
       });
       return filtered;
     } catch (error) {
       this.logger.error("Failed to list filtered jobs", error);
+      throw error;
+    }
+  }
+
+  async markAsApplied(id: number): Promise<Job | null> {
+    this.logger.info("Marking job as applied", { id });
+
+    try {
+      const job = await this.repository.updateJob(id, {
+        applied_at: new Date(),
+      });
+
+      if (job) {
+        this.logger.info("Job marked as applied", { id });
+      } else {
+        this.logger.warn("Job not found for marking as applied", { id });
+      }
+
+      return job;
+    } catch (error) {
+      this.logger.error("Failed to mark job as applied", { id, error });
+      throw error;
+    }
+  }
+
+  async unmarkApplied(id: number): Promise<Job | null> {
+    this.logger.info("Unmarking job as applied", { id });
+
+    try {
+      const job = await this.repository.updateJob(id, {
+        applied_at: null,
+      });
+
+      if (job) {
+        this.logger.info("Job unmarked as applied", { id });
+      } else {
+        this.logger.warn("Job not found for unmarking as applied", { id });
+      }
+
+      return job;
+    } catch (error) {
+      this.logger.error("Failed to unmark job as applied", { id, error });
       throw error;
     }
   }

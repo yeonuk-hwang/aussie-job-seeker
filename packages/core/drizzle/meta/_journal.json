@@ -8,6 +8,13 @@
       "when": 1775011368300,
       "tag": "0000_lowly_arachne",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1775628284215,
+      "tag": "0001_classy_unicorn",
+      "breakpoints": true
     }
   ]
 }
