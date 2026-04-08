@@ -14,9 +14,9 @@
     "test:config": "bun test packages/config/src/index.test.ts",
     "test:cli": "bun test apps/cli/tests/commands.test.ts",
     "verify": "bun run packages/core/tests/verify-db.ts",
-    "db:generate": "NODE_ENV=production bun --env-file=.env run --filter @job-seeker/core db:generate",
+    "db:generate": "NODE_ENV=development bun --env-file=.env run --filter @job-seeker/core db:generate",
     "db:generate:prod": "NODE_ENV=production bun --env-file=.env.production run --filter @job-seeker/core db:generate",
-    "db:migrate": "NODE_ENV=production bun --env-file=.env run --filter @job-seeker/core db:migrate",
+    "db:migrate": "NODE_ENV=development bun --env-file=.env run --filter @job-seeker/core db:migrate",
     "db:migrate:prod": "NODE_ENV=production bun --env-file=.env.production run --filter @job-seeker/core db:migrate",
     "db:studio": "NODE_ENV=production bun --env-file=.env run --filter @job-seeker/core db:studio"
   },
