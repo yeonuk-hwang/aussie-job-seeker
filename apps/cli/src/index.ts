@@ -10,6 +10,9 @@ import {
   scrape,
   listJobs,
   list,
+  applyJob,
+  unapplyJob,
+  copyJobDescription,
 } from "./commands/index.js";
 
 const helpText = `
@@ -146,6 +149,42 @@ async function main() {
         alias: cli.flags.query || aliasArg,
         sql: cli.flags.sql,
       });
+      break;
+    }
+
+    case "apply": {
+      const id = parseInt(args[0] || "", 10);
+      if (isNaN(id)) {
+        console.error("✗ Valid ID is required");
+        console.error("Usage: job-seeker apply <id>");
+        process.exit(1);
+      }
+      await applyJob(core, id);
+      await core.close();
+      break;
+    }
+
+    case "unapply": {
+      const id = parseInt(args[0] || "", 10);
+      if (isNaN(id)) {
+        console.error("✗ Valid ID is required");
+        console.error("Usage: job-seeker unapply <id>");
+        process.exit(1);
+      }
+      await unapplyJob(core, id);
+      await core.close();
+      break;
+    }
+
+    case "copy-desc": {
+      const id = parseInt(args[0] || "", 10);
+      if (isNaN(id)) {
+        console.error("✗ Valid ID is required");
+        console.error("Usage: job-seeker copy-desc <id>");
+        process.exit(1);
+      }
+      await copyJobDescription(core, id);
+      await core.close();
       break;
     }
 

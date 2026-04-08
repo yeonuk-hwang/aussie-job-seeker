@@ -153,6 +153,80 @@ export async function listJobs(core: JobSeekerCore): Promise<void> {
   }
 }
 
+export async function applyJob(core: JobSeekerCore, id: number): Promise<void> {
+  try {
+    const job = await (core as any).jobService.markAsApplied(id);
+    if (job) {
+      console.log(`✓ Marked job ${id} as applied`);
+    } else {
+      console.error(`✗ Job ${id} not found`);
+    }
+  } catch (error) {
+    console.error(`✗ Failed to mark job ${id} as applied:`, error);
+    process.exit(1);
+  }
+}
+
+export async function unapplyJob(core: JobSeekerCore, id: number): Promise<void> {
+  try {
+    const job = await (core as any).jobService.unmarkApplied(id);
+    if (job) {
+      console.log(`✓ Unmarked job ${id} as applied`);
+    } else {
+      console.error(`✗ Job ${id} not found`);
+    }
+  } catch (error) {
+    console.error(`✗ Failed to unmark job ${id} as applied:`, error);
+    process.exit(1);
+  }
+}
+
+export async function copyJobDescription(core: JobSeekerCore, id: number): Promise<void> {
+  try {
+    const job = await (core as any).jobService.getById(id);
+    if (!job) {
+      console.error(`✗ Job ${id} not found`);
+      process.exit(1);
+    }
+
+    if (!job.raw_detail) {
+      console.error(`✗ Job ${id} has no description`);
+      process.exit(1);
+    }
+
+    // Determine clipboard command based on platform
+    const platform = process.platform;
+    let cmd: string;
+    let args: string[];
+
+    if (platform === "darwin") {
+      cmd = "pbcopy";
+      args = [];
+    } else {
+      // Try wl-copy first (Wayland), then xclip (X11)
+      const { spawnSync } = await import("child_process");
+      const wlCheck = spawnSync("which", ["wl-copy"], { encoding: "utf-8" });
+      if (wlCheck.status === 0) {
+        cmd = "wl-copy";
+        args = [];
+      } else {
+        cmd = "xclip";
+        args = ["-selection", "clipboard"];
+      }
+    }
+
+    const { spawn } = await import("child_process");
+    const proc = spawn(cmd, args, { stdio: ["pipe", "inherit", "inherit"] });
+    proc.stdin.write(job.raw_detail);
+    proc.stdin.end();
+
+    console.log(`✓ Copied job ${id} description to clipboard`);
+  } catch (error) {
+    console.error(`✗ Failed to copy job ${id} description:`, error);
+    process.exit(1);
+  }
+}
+
 export interface ListOptions {
   alias?: string;
   sql?: string;
@@ -248,7 +322,7 @@ async function runFzf(jobs: Job[], core: JobSeekerCore): Promise<void> {
 
   const lines = jobs.map((job) => {
     const formatted = formatJobLine(job);
-    return `${job.id}\t${formatted}`;
+    return `${job.id}\t${formatted}\t${job.url}`;  // URL as 3rd field (hidden)
   });
   const input = lines.join("\n");
 
@@ -292,6 +366,15 @@ console.log(lines.join("\\n"));
 `;
   writeFileSync(previewScript, previewScriptContent, "utf-8");
 
+  const openCmd = process.platform === "darwin"
+    ? "open"
+    : process.platform === "win32"
+      ? "start"
+      : "xdg-open";
+
+  // Get the CLI path for executing commands
+  const cliPath = new URL(import.meta.url).pathname;
+
   const fzf = spawn(
     "fzf",
     [
@@ -300,7 +383,11 @@ console.log(lines.join("\\n"));
       "--preview", `bun ${previewScript} {1} ${dataFile}`,
       "--preview-window=right:50%:wrap:hidden",
       "--bind=ctrl-/:toggle-preview",
-      "--header=Type to filter, Enter to open URL, Ctrl-/ to preview, Esc to quit",
+      `--bind=enter:execute-silent(${openCmd} {3} &)`,
+      `--bind=ctrl-a:execute-silent(bun ${cliPath} apply {1})`,
+      `--bind=ctrl-u:execute-silent(bun ${cliPath} unapply {1})`,
+      `--bind=ctrl-y:execute-silent(bun ${cliPath} copy-desc {1})`,
+      "--header=Enter:open URL | Ctrl-/:preview | Ctrl-a:apply | Ctrl-u:unapply | Ctrl-y:copy desc | Esc:quit",
       "--prompt=> ",
     ],
     {
@@ -311,11 +398,6 @@ console.log(lines.join("\\n"));
   fzf.stdin.write(input);
   fzf.stdin.end();
 
-  let output = "";
-  fzf.stdout.on("data", (data) => {
-    output += data.toString();
-  });
-
   await new Promise<void>((resolve) => {
     fzf.on("close", () => resolve());
   });
@@ -324,24 +406,6 @@ console.log(lines.join("\\n"));
     rmSync(tempDir, { recursive: true, force: true });
   } catch {
     // ignore
-  }
-
-  const selectedLine = output.trim();
-  if (selectedLine) {
-    const selectedId = parseInt(selectedLine.split("\t")[0]!, 10);
-    const job = jobs.find((j) => j.id === selectedId);
-    if (job) {
-      const command =
-        process.platform === "darwin"
-          ? "open"
-          : process.platform === "win32"
-            ? "start"
-            : "xdg-open";
-      spawn(command, [job.url], {
-        detached: true,
-        stdio: "ignore",
-      }).unref();
-    }
   }
 
   await core.close();
