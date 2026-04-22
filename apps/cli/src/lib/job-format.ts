@@ -8,9 +8,10 @@ export function formatJobLine(job: Job): string {
   const city = truncate(job.location_city || "N/A", 12).padEnd(14);
   const workType = truncate(formatWorkType(job.work_type), 10).padEnd(12);
   const workModel = truncate(formatWorkModel(job.work_model), 12).padEnd(14);
-  const date = formatPostedDate(job.posted_at);
+  const posted = formatPostedDate(job.posted_at).padEnd(6);
+  const analyzed = job.analyzed_at ? new Date(job.analyzed_at).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "N/A";
 
-  return `${applied}${platform} │ ${company} │ ${position} │ ${city} │ ${workType} │ ${workModel} │ ${date}`;
+  return `${applied}${platform} │ ${company} │ ${position} │ ${city} │ ${workType} │ ${workModel} │ ${posted} │ ${analyzed}`;
 }
 
 export function formatJobPreview(job: Job): string {
@@ -31,6 +32,7 @@ export function formatJobPreview(job: Job): string {
     `Work Model: ${job.work_model ? job.work_model.replace(/_/g, " ") : "N/A"}`,
   );
   lines.push(`Posted: ${job.posted_at || "N/A"}`);
+  lines.push(`Analyzed: ${job.analyzed_at ? new Date(job.analyzed_at).toLocaleDateString() : "N/A"}`);
   lines.push("");
   if (job.company_summary) {
     lines.push("Company Summary:");
