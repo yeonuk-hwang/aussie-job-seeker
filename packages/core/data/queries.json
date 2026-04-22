@@ -1,6 +1,6 @@
 {
-  "recent": "SELECT * FROM jobs WHERE is_filtered = 0 AND applied_at IS NULL ORDER BY created_at DESC",
-  "remote": "SELECT * FROM jobs WHERE is_filtered = 0 AND work_model = 'remote' AND applied_at IS NULL",
+  "recent": "SELECT * FROM jobs WHERE is_filtered = 0 AND applied_at IS NULL ORDER BY posted_at DESC",
+  "remote": "SELECT * FROM jobs WHERE is_filtered = 0 AND work_model = 'remote' AND applied_at IS NULL ORDER BY posted_at DESC",
   "newest": "SELECT * FROM jobs WHERE is_filtered = 0 AND applied_at IS NULL ORDER BY posted_at DESC",
   "applied": "SELECT * FROM jobs WHERE applied_at IS NOT NULL ORDER BY applied_at DESC"
 }
