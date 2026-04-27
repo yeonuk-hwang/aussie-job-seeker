@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useKeyboard } from "@opentui/react";
 import { COLORS } from "../lib/constants.js";
 
 interface AddSearchUrlModalProps {
@@ -16,6 +17,21 @@ export function AddSearchUrlModal({ onAdd, onClose }: AddSearchUrlModalProps) {
       onAdd(url.trim(), title.trim());
     }
   };
+
+  useKeyboard((key) => {
+    if (key.name === "escape" || (key.ctrl && key.name === "c")) {
+      onClose();
+      return;
+    }
+    if (key.name === "return" || key.name === "enter") {
+      handleSubmit();
+      return;
+    }
+    if (key.name === "tab") {
+      setFocusedField((f) => (f === "url" ? "title" : "url"));
+      return;
+    }
+  });
 
   return (
     <box

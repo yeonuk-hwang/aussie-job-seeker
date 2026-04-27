@@ -3,14 +3,42 @@ import { useTerminalDimensions } from "@opentui/react";
 import { useCore } from "../context/CoreContext.js";
 import { useSearchUrls } from "../hooks/useSearchUrls.js";
 import { COLORS } from "../lib/constants.js";
-import { AddSearchUrlModal } from "./AddSearchUrlModal.js";
+
+function truncate(s: string, n: number): string {
+  if (!s) return "";
+  if (s.length <= n) return s;
+  return s.slice(0, n - 1) + "…";
+}
+
+const COLS = {
+  enabled: 7,
+  platform: 8,
+  title: 30,
+} as const;
+
+const SEP = " │ ";
+
+function formatUrlHeader(): string {
+  const enabled = "Enabled".padEnd(COLS.enabled);
+  const platform = "Platform".padEnd(COLS.platform);
+  const title = "Title".padEnd(COLS.title);
+  return `${enabled}${SEP}${platform}${SEP}${title}${SEP}URL`;
+}
+
+function formatUrlLine(url: any, urlWidth: number): string {
+  const enabled = (url.enabled ? "[✓]" : "[✗]").padEnd(COLS.enabled);
+  const platform = (url.platform || "N/A").padEnd(COLS.platform);
+  const title = truncate(url.title || "N/A", COLS.title - 2).padEnd(COLS.title);
+  const urlStr = truncate(url.url, urlWidth);
+  return `${enabled}${SEP}${platform}${SEP}${title}${SEP}${urlStr}`;
+}
 
 export interface SearchUrlTabHandle {
   toggle: () => Promise<void>;
   deleteUrl: () => Promise<void>;
   scrapeSelected: () => Promise<void>;
   scrapeAll: () => Promise<void>;
-  showAddModal: () => void;
+  getSelectedUrl: () => { id: number; url: string; title: string | null; platform: string; enabled: boolean } | null;
   moveDown: () => void;
   moveUp: () => void;
   pageDown: (pageSize: number) => void;
@@ -33,18 +61,19 @@ export const SearchUrlTab = forwardRef<SearchUrlTabHandle, SearchUrlTabProps>(
       }, [core]),
     );
     const [selectedIndex, setSelectedIndex] = useState(0);
-    const [showAddModal, setShowAddModal] = useState(false);
 
-    const { height } = useTerminalDimensions();
-    const visibleCount = Math.max(5, height - 5); // header(1) + colHeader(1) + status(1) + margins(2)
+    const { height, width } = useTerminalDimensions();
+    const visibleCount = Math.max(5, height - 5);
     const [scrollOffset, setScrollOffset] = useState(0);
+
+    const fixedWidth = COLS.enabled + COLS.platform + COLS.title + SEP.length * 3;
+    const urlColWidth = Math.max(20, width - fixedWidth - 4);
 
     const clampIndex = useCallback(
       (idx: number) => Math.max(0, Math.min(urls.length - 1, idx)),
       [urls.length],
     );
 
-    // Sync scrollOffset with selectedIndex — useLayoutEffect prevents flicker
     useLayoutEffect(() => {
       setScrollOffset((currentOffset) => {
         if (selectedIndex < currentOffset) {
@@ -109,7 +138,17 @@ export const SearchUrlTab = forwardRef<SearchUrlTabHandle, SearchUrlTabProps>(
           onNotification(`Scrape failed: ${err}`);
         }
       },
-      showAddModal: () => setShowAddModal(true),
+      getSelectedUrl: () => {
+        const url = urls[selectedIndex];
+        if (!url) return null;
+        return {
+          id: url.id,
+          url: url.url,
+          title: url.title ?? null,
+          platform: url.platform,
+          enabled: url.enabled,
+        };
+      },
       moveDown: () => setSelectedIndex((i) => clampIndex(i + 1)),
       moveUp: () => setSelectedIndex((i) => clampIndex(i - 1)),
       pageDown: (pageSize: number) =>
@@ -119,20 +158,6 @@ export const SearchUrlTab = forwardRef<SearchUrlTabHandle, SearchUrlTabProps>(
       goToTop: () => setSelectedIndex(0),
       goToBottom: () => setSelectedIndex(clampIndex(99999)),
     }));
-
-    const handleAdd = useCallback(
-      async (urlStr: string, title: string) => {
-        try {
-          await core.urls.add({ url: urlStr, title: title || undefined });
-          onNotification("Added new search URL");
-          await refresh();
-          setShowAddModal(false);
-        } catch (err) {
-          onNotification(`Failed: ${err}`);
-        }
-      },
-      [core, refresh, onNotification],
-    );
 
     if (loading) {
       return (
@@ -172,9 +197,9 @@ export const SearchUrlTab = forwardRef<SearchUrlTabHandle, SearchUrlTabProps>(
             Search URLs: {urls.length}
           </text>
         </box>
-        <box height={1} paddingX={1} backgroundColor={COLORS.bgHighlight}>
+        <box height={1} paddingX={1}>
           <text fg={COLORS.muted}>
-            {"Enabled │ Platform │ Title                │ URL"}
+            {formatUrlHeader()}
           </text>
         </box>
 
@@ -183,24 +208,27 @@ export const SearchUrlTab = forwardRef<SearchUrlTabHandle, SearchUrlTabProps>(
             {visibleUrls.map((url, i) => {
               const actualIndex = scrollOffset + i;
               const isSelected = actualIndex === selectedIndex;
-              const enabled = url.enabled ? "✓" : "✗";
-              const line = `${enabled} ${(url.platform || "N/A").padEnd(8)} │ ${(url.title || "N/A").padEnd(20)} │ ${url.url}`;
+              const line = formatUrlLine(url, urlColWidth);
               return (
                 <box
                   key={url.id}
                   flexDirection="row"
                   height={1}
-                  backgroundColor={isSelected ? COLORS.primary : undefined}
                   onMouseDown={() => setSelectedIndex(actualIndex)}
                 >
-                  <text fg={isSelected ? COLORS.bg : COLORS.fg}>{line}</text>
+                  <text
+                    fg={isSelected ? COLORS.primary : COLORS.fg}
+                    bold={isSelected}
+                  >
+                    {line}
+                  </text>
                 </box>
               );
             })}
           </box>
 
           {showScrollbar && (
-            <box width={1} flexDirection="column" backgroundColor={COLORS.bgHighlight}>
+            <box width={1} flexDirection="column">
               {scrollbarChars.map((ch, i) => (
                 <text key={i} fg={COLORS.muted}>{ch}</text>
               ))}
@@ -209,27 +237,8 @@ export const SearchUrlTab = forwardRef<SearchUrlTabHandle, SearchUrlTabProps>(
         </box>
 
         <box height={1} paddingX={1}>
-          <text fg={COLORS.muted}>e: toggle  n: add  d: delete  s: scrape  S: scrape all</text>
+          <text fg={COLORS.muted}>e: toggle  i: edit  n: add  d: delete  s: scrape  S: scrape all</text>
         </box>
-
-        {showAddModal && (
-          <box
-            position="absolute"
-            left={0}
-            top={0}
-            width="100%"
-            height="100%"
-            justifyContent="center"
-            alignItems="center"
-            backgroundColor="rgba(0,0,0,0.3)"
-            zIndex={100}
-          >
-            <AddSearchUrlModal
-              onAdd={handleAdd}
-              onClose={() => setShowAddModal(false)}
-            />
-          </box>
-        )}
       </box>
     );
   },
