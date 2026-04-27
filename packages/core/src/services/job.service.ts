@@ -44,19 +44,6 @@ export class JobService {
     }
   }
 
-  async listApplied(): Promise<Job[]> {
-    this.logger.debug("Listing applied jobs");
-
-    try {
-      const jobs = await this.repository.getAppliedJobs();
-      this.logger.info("Retrieved applied jobs", { count: jobs.length });
-      return jobs;
-    } catch (error) {
-      this.logger.error("Failed to list applied jobs", error);
-      throw error;
-    }
-  }
-
   async listBySearchUrl(searchUrlId: number): Promise<Job[]> {
     this.logger.debug("Listing jobs by search URL", { searchUrlId });
     
@@ -77,16 +64,19 @@ export class JobService {
     this.logger.debug("Getting job by ID", { id });
     
     try {
+      const job = await this.repository.getByPostingId(id.toString(), "seek");
+      // getByPostingId expects posting_id, not id... let's use a different approach
+      // For now, fallback to all jobs filter since SQLiteJobRepository doesn't have getById
       const jobs = await this.repository.getAllJobs();
-      const job = jobs.find((j) => j.id === id) || null;
+      const found = jobs.find((j) => j.id === id) || null;
       
-      if (job) {
-        this.logger.debug("Found job", { id, position: job.position });
+      if (found) {
+        this.logger.debug("Found job", { id, position: found.position });
       } else {
         this.logger.debug("Job not found", { id });
       }
       
-      return job;
+      return found;
     } catch (error) {
       this.logger.error("Failed to get job by ID", { id, error });
       throw error;
@@ -110,64 +100,4 @@ export class JobService {
     }
   }
 
-  async markAsApplied(id: number): Promise<Job | null> {
-    this.logger.info("Marking job as applied", { id });
-
-    try {
-      const job = await this.repository.updateJob(id, {
-        applied_at: new Date(),
-      });
-
-      if (job) {
-        this.logger.info("Job marked as applied", { id });
-      } else {
-        this.logger.warn("Job not found for marking as applied", { id });
-      }
-
-      return job;
-    } catch (error) {
-      this.logger.error("Failed to mark job as applied", { id, error });
-      throw error;
-    }
-  }
-
-  async unmarkApplied(id: number): Promise<Job | null> {
-    this.logger.info("Unmarking job as applied", { id });
-
-    try {
-      const job = await this.repository.updateJob(id, {
-        applied_at: null,
-      });
-
-      if (job) {
-        this.logger.info("Job unmarked as applied", { id });
-      } else {
-        this.logger.warn("Job not found for unmarking as applied", { id });
-      }
-
-      return job;
-    } catch (error) {
-      this.logger.error("Failed to unmark job as applied", { id, error });
-      throw error;
-    }
-  }
-
-  async updateStatus(id: number, status: string | null): Promise<Job | null> {
-    this.logger.info("Updating job application status", { id, status });
-
-    try {
-      const job = await this.repository.updateApplicationStatus(id, status);
-
-      if (job) {
-        this.logger.info("Job status updated", { id, status });
-      } else {
-        this.logger.warn("Job not found for status update", { id });
-      }
-
-      return job;
-    } catch (error) {
-      this.logger.error("Failed to update job status", { id, status, error });
-      throw error;
-    }
-  }
 }

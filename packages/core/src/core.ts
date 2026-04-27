@@ -1,8 +1,10 @@
 import type { SearchUrlService } from "./services/search-url.service";
 import type { JobService } from "./services/job.service";
 import type { ExcludedCompanyService } from "./services/excluded-company.service";
+import type { JobApplicationService } from "./services/job-application.service";
+import type { ApplicationStatusService } from "./services/application-status.service";
 import type { ScraperService } from "./services/scraper.service";
-import type { SearchUrl, Job, ExcludedCompany } from "./schema";
+import type { SearchUrl, Job, ExcludedCompany, ApplicationStatus } from "./schema";
 import type { SearchUrlInput } from "./services/search-url.service";
 import type { ScrapeResult } from "./services/scraper.service";
 import { LogLevel } from "./types";
@@ -42,6 +44,10 @@ export class SearchUrlFacade {
   async delete(id: number): Promise<boolean> {
     return this.service.delete(id);
   }
+
+  async update(id: number, input: Partial<SearchUrlInput>): Promise<SearchUrl | null> {
+    return this.service.update(id, input);
+  }
 }
 
 export class JobFacade {
@@ -55,10 +61,6 @@ export class JobFacade {
     return this.service.listPassedFilter();
   }
 
-  async listApplied(): Promise<Job[]> {
-    return this.service.listApplied();
-  }
-
   async listBySearchUrl(searchUrlId: number): Promise<Job[]> {
     return this.service.listBySearchUrl(searchUrlId);
   }
@@ -66,17 +68,53 @@ export class JobFacade {
   async getById(id: number): Promise<Job | null> {
     return this.service.getById(id);
   }
+}
 
-  async markAsApplied(id: number): Promise<Job | null> {
-    return this.service.markAsApplied(id);
+export class JobApplicationFacade {
+  constructor(private service: JobApplicationService) {}
+
+  async listAppliedJobs(): Promise<Job[]> {
+    return this.service.listAppliedJobs();
   }
 
-  async unmarkApplied(id: number): Promise<Job | null> {
-    return this.service.unmarkApplied(id);
+  async getCurrentStatus(jobId: number): Promise<string | null> {
+    return this.service.getCurrentStatus(jobId);
   }
 
-  async updateStatus(id: number, status: string | null): Promise<Job | null> {
-    return this.service.updateStatus(id, status);
+  async transitionStatus(
+    jobId: number,
+    newStatus: string | null,
+    notes?: string,
+  ): Promise<void> {
+    return this.service.transitionStatus(jobId, newStatus, notes);
+  }
+
+  async getHistory(jobId: number) {
+    return this.service.getHistory(jobId);
+  }
+
+  async isApplied(jobId: number): Promise<boolean> {
+    return this.service.isApplied(jobId);
+  }
+}
+
+export class ApplicationStatusFacade {
+  constructor(private service: ApplicationStatusService) {}
+
+  async list(): Promise<ApplicationStatus[]> {
+    return this.service.list();
+  }
+
+  async getByName(name: string): Promise<ApplicationStatus | null> {
+    return this.service.getByName(name);
+  }
+
+  async add(name: string, displayName?: string): Promise<ApplicationStatus> {
+    return this.service.add(name, displayName);
+  }
+
+  async remove(name: string): Promise<boolean> {
+    return this.service.remove(name);
   }
 }
 
@@ -126,6 +164,8 @@ export interface CoreDependencies {
   searchUrlService: SearchUrlService;
   jobService: JobService;
   excludedCompanyService: ExcludedCompanyService;
+  jobApplicationService: JobApplicationService;
+  applicationStatusService: ApplicationStatusService;
   scraperService: ScraperService;
   databasePath: string;
 }
@@ -134,6 +174,8 @@ export class JobSeekerCore {
   urls: SearchUrlFacade;
   jobs: JobFacade;
   excludedCompanies: ExcludedCompanyFacade;
+  jobApplications: JobApplicationFacade;
+  applicationStatuses: ApplicationStatusFacade;
   scraping: ScrapingFacade;
   private databasePath: string;
 
@@ -141,6 +183,8 @@ export class JobSeekerCore {
     this.urls = new SearchUrlFacade(deps.searchUrlService);
     this.jobs = new JobFacade(deps.jobService);
     this.excludedCompanies = new ExcludedCompanyFacade(deps.excludedCompanyService);
+    this.jobApplications = new JobApplicationFacade(deps.jobApplicationService);
+    this.applicationStatuses = new ApplicationStatusFacade(deps.applicationStatusService);
     this.scraping = new ScrapingFacade(deps.scraperService);
     this.databasePath = deps.databasePath;
   }

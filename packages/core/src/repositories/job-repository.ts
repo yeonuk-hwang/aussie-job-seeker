@@ -42,12 +42,6 @@ export interface JobRepository {
   // Get jobs that passed the filter (is_filtered = false) and are not from excluded companies
   getFilteredJobs(excludedCompanyNames: string[]): Promise<Job[]>;
 
-  // Get applied jobs (applied_at is not null)
-  getAppliedJobs(): Promise<Job[]>;
-
-  // Update application status
-  updateApplicationStatus(id: number, status: string | null): Promise<Job | null>;
-
   // Get completed job posting IDs by platform
   getCompletedPostingIdsByPlatform(platform: "seek" | "linkedin"): Promise<Set<string>>;
 }
@@ -86,7 +80,6 @@ export class SQLiteJobRepository implements JobRepository {
         filter_category: job.filter_category,
         filter_explanation: job.filter_explanation,
         analyzed_at: job.analyzed_at,
-        applied_at: job.applied_at,
       })
       .returning();
 
@@ -215,50 +208,6 @@ export class SQLiteJobRepository implements JobRepository {
         const bTime = b.analyzed_at ? new Date(b.analyzed_at).getTime() : 0;
         return bTime - aTime;
       });
-  }
-
-  async getAppliedJobs(): Promise<Job[]> {
-    const all = await this.db.select().from(jobs);
-    return all
-      .filter((j) => j.applied_at != null)
-      .sort((a, b) => {
-        const aTime = a.analyzed_at ? new Date(a.analyzed_at).getTime() : 0;
-        const bTime = b.analyzed_at ? new Date(b.analyzed_at).getTime() : 0;
-        return bTime - aTime;
-      });
-  }
-
-  async updateApplicationStatus(id: number, status: string | null): Promise<Job | null> {
-    const [existing] = await this.db
-      .select()
-      .from(jobs)
-      .where(eq(jobs.id, id));
-
-    if (!existing) {
-      return null;
-    }
-
-    const updateData: Partial<NewJob> = {
-      application_status: status as any,
-    };
-
-    // Set applied_at when transitioning to a non-null status for the first time
-    if (status && !existing.applied_at) {
-      updateData.applied_at = new Date();
-    }
-
-    // Clear applied_at when status becomes null
-    if (!status) {
-      updateData.applied_at = null;
-    }
-
-    const [updated] = await this.db
-      .update(jobs)
-      .set(updateData)
-      .where(eq(jobs.id, id))
-      .returning();
-
-    return updated || null;
   }
 
   async getCompletedPostingIdsByPlatform(

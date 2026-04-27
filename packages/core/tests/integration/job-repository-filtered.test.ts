@@ -83,27 +83,4 @@ describe("SQLiteJobRepository - filtered and applied", () => {
     expect(filtered[1].company_name).toBe("Old Corp");
   });
 
-  test("getAppliedJobs should return only applied jobs", async () => {
-    await jobRepo.createJob({
-      posting_id: "p1",
-      platform: "seek",
-      company_name: "Acme",
-      position: "Dev",
-      url: "https://seek.com.au/job1",
-      applied_at: new Date(),
-    });
-
-    await jobRepo.createJob({
-      posting_id: "p2",
-      platform: "seek",
-      company_name: "Beta",
-      position: "Dev",
-      url: "https://seek.com.au/job2",
-      applied_at: null,
-    });
-
-    const applied = await jobRepo.getAppliedJobs();
-    expect(applied).toHaveLength(1);
-    expect(applied[0].company_name).toBe("Acme");
-  });
 });

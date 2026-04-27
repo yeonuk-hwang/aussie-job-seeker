@@ -2,9 +2,11 @@ import { describe, it, expect, beforeEach } from "bun:test";
 import { JobSeekerCore } from "../../src/core";
 import { SearchUrlService } from "../../src/services/search-url.service";
 import { JobService } from "../../src/services/job.service";
+import { JobApplicationService } from "../../src/services/job-application.service";
 import {
   InMemoryJobRepository,
   InMemorySearchUrlRepository,
+  InMemoryJobApplicationRepository,
 } from "../../src/test/in-memory-repositories";
 
 describe("JobSeekerCore with DI", () => {
@@ -13,11 +15,15 @@ describe("JobSeekerCore with DI", () => {
   beforeEach(() => {
     const jobRepo = new InMemoryJobRepository();
     const searchUrlRepo = new InMemorySearchUrlRepository();
+    const jobAppRepo = new InMemoryJobApplicationRepository();
 
     core = new JobSeekerCore({
       searchUrlService: new SearchUrlService(searchUrlRepo),
       jobService: new JobService(jobRepo),
+      excludedCompanyService: {} as any,
+      jobApplicationService: new JobApplicationService(jobAppRepo, jobRepo),
       scraperService: {} as any, // scraping not tested here
+      databasePath: ":memory:",
     });
   });
 
@@ -52,9 +58,10 @@ describe("JobSeekerCore with DI", () => {
     expect(jobs).toEqual([]);
   });
 
-  it("should mark job as applied", async () => {
+  it("should transition job application status", async () => {
     const jobRepo = new InMemoryJobRepository();
     const searchUrlRepo = new InMemorySearchUrlRepository();
+    const jobAppRepo = new InMemoryJobApplicationRepository();
 
     const job = await jobRepo.createJob({
       posting_id: "123",
@@ -67,15 +74,22 @@ describe("JobSeekerCore with DI", () => {
     core = new JobSeekerCore({
       searchUrlService: new SearchUrlService(searchUrlRepo),
       jobService: new JobService(jobRepo),
+      excludedCompanyService: {} as any,
+      jobApplicationService: new JobApplicationService(jobAppRepo, jobRepo),
       scraperService: {} as any,
+      databasePath: ":memory:",
     });
 
-    const updated = await core.jobs.markAsApplied(job.id!);
-    expect(updated).not.toBeNull();
-    expect(updated!.applied_at).not.toBeNull();
+    await core.jobApplications.transitionStatus(job.id!, "APPLIED");
+    const status = await core.jobApplications.getCurrentStatus(job.id!);
+    expect(status).toBe("APPLIED");
 
-    const unmarked = await core.jobs.unmarkApplied(job.id!);
-    expect(unmarked).not.toBeNull();
-    expect(unmarked!.applied_at).toBeNull();
+    const appliedJobs = await core.jobApplications.listAppliedJobs();
+    expect(appliedJobs).toHaveLength(1);
+    expect(appliedJobs[0]!.id).toBe(job.id);
+
+    await core.jobApplications.transitionStatus(job.id!, null);
+    const resetStatus = await core.jobApplications.getCurrentStatus(job.id!);
+    expect(resetStatus).toBeNull(); // reset deletes all entries
   });
 });

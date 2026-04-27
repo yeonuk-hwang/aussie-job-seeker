@@ -4,3 +4,11 @@ export {
   SQLiteExcludedCompanyRepository,
   type ExcludedCompanyRepository,
 } from "./excluded-company-repository";
+export {
+  SQLiteJobApplicationRepository,
+  type JobApplicationRepository,
+} from "./job-application-repository";
+export {
+  SQLiteApplicationStatusRepository,
+  type ApplicationStatusRepository,
+} from "./application-status-repository";

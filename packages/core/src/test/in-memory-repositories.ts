@@ -4,7 +4,10 @@ import type {
 import type {
   SearchUrlRepository,
 } from "../src/repositories/search-url-repository";
-import type { Job, NewJob, SearchUrl, NewSearchUrl } from "../src/schema";
+import type {
+  JobApplicationRepository,
+} from "../src/repositories/job-application-repository";
+import type { Job, NewJob, SearchUrl, NewSearchUrl, JobApplication, NewJobApplication } from "../src/schema";
 import type { JobAnalysisResult } from "../src/llm/schemas";
 
 export class InMemoryJobRepository implements JobRepository {
@@ -39,7 +42,6 @@ export class InMemoryJobRepository implements JobRepository {
       is_filtered: job.is_filtered ?? false,
       filter_category: job.filter_category ?? null,
       filter_explanation: job.filter_explanation ?? null,
-      applied_at: job.applied_at ?? null,
       analyzed_at: job.analyzed_at ?? null,
       created_at: new Date(),
       updated_at: new Date(),
@@ -152,31 +154,6 @@ export class InMemoryJobRepository implements JobRepository {
       });
   }
 
-  async getAppliedJobs(): Promise<Job[]> {
-    return this.jobs
-      .filter((j) => j.applied_at != null)
-      .sort((a, b) => {
-        const aTime = a.analyzed_at ? new Date(a.analyzed_at).getTime() : 0;
-        const bTime = b.analyzed_at ? new Date(b.analyzed_at).getTime() : 0;
-        return bTime - aTime;
-      });
-  }
-
-  async updateApplicationStatus(id: number, status: string | null): Promise<Job | null> {
-    const idx = this.jobs.findIndex((j) => j.id === id);
-    if (idx === -1) return null;
-    const job = this.jobs[idx]!;
-    const updates: any = { application_status: status };
-    if (status && !job.applied_at) {
-      updates.applied_at = new Date();
-    }
-    if (!status) {
-      updates.applied_at = null;
-    }
-    this.jobs[idx] = { ...job, ...updates, updated_at: new Date() };
-    return this.jobs[idx];
-  }
-
   async getCompletedPostingIdsByPlatform(
     platform: "seek" | "linkedin",
   ): Promise<Set<string>> {
@@ -233,10 +210,75 @@ export class InMemorySearchUrlRepository implements SearchUrlRepository {
     return this.urls.find((u) => u.id === id) || null;
   }
 
+  async updateSearchUrl(id: number, data: Partial<NewSearchUrl>): Promise<SearchUrl | null> {
+    const url = this.urls.find((u) => u.id === id);
+    if (!url) return null;
+    if (data.url !== undefined) url.url = data.url;
+    if (data.title !== undefined) url.title = data.title;
+    if (data.platform !== undefined) url.platform = data.platform;
+    if (data.enabled !== undefined) url.enabled = data.enabled;
+    return url;
+  }
+
   async deleteSearchUrl(id: number): Promise<boolean> {
     const idx = this.urls.findIndex((u) => u.id === id);
     if (idx === -1) return false;
     this.urls.splice(idx, 1);
     return true;
+  }
+}
+
+export class InMemoryJobApplicationRepository implements JobApplicationRepository {
+  private entries: JobApplication[] = [];
+  private nextId = 1;
+
+  async addStatusChange(
+    jobId: number,
+    status: string,
+    notes?: string | null,
+  ): Promise<JobApplication> {
+    const entry: JobApplication = {
+      id: this.nextId++,
+      job_id: jobId,
+      status: status as any,
+      notes: notes || null,
+      changed_at: new Date(),
+    };
+    this.entries.push(entry);
+    return entry;
+  }
+
+  async getCurrentStatus(jobId: number): Promise<JobApplication | null> {
+    const jobEntries = this.entries
+      .filter((e) => e.job_id === jobId)
+      .sort((a, b) => {
+        const aTime = a.changed_at ? new Date(a.changed_at).getTime() : 0;
+        const bTime = b.changed_at ? new Date(b.changed_at).getTime() : 0;
+        return bTime - aTime;
+      });
+    return jobEntries[0] || null;
+  }
+
+  async getHistory(jobId: number): Promise<JobApplication[]> {
+    return this.entries
+      .filter((e) => e.job_id === jobId)
+      .sort((a, b) => {
+        const aTime = a.changed_at ? new Date(a.changed_at).getTime() : 0;
+        const bTime = b.changed_at ? new Date(b.changed_at).getTime() : 0;
+        return bTime - aTime;
+      });
+  }
+
+  async getJobIdsWithApplications(): Promise<number[]> {
+    const ids = new Set(this.entries.map((e) => e.job_id));
+    return Array.from(ids);
+  }
+
+  async hasApplications(jobId: number): Promise<boolean> {
+    return this.entries.some((e) => e.job_id === jobId);
+  }
+
+  async deleteAllForJob(jobId: number): Promise<void> {
+    this.entries = this.entries.filter((e) => e.job_id !== jobId);
   }
 }

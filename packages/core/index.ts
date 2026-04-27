@@ -3,6 +3,8 @@ export {
   JobSeekerCore,
   SearchUrlFacade,
   JobFacade,
+  JobApplicationFacade,
+  ApplicationStatusFacade,
   ExcludedCompanyFacade,
   ScrapingFacade,
 } from "./src/core";
@@ -17,6 +19,8 @@ export type {
   NewSearchUrl,
   ExcludedCompany,
   NewExcludedCompany,
+  ApplicationStatus,
+  NewApplicationStatus,
   WorkType,
   WorkModel,
   FilterCategory,
@@ -64,4 +68,5 @@ export { LinkedInScraper } from "./src/scrapers/linkedin-scraper";
 export {
   InMemoryJobRepository,
   InMemorySearchUrlRepository,
+  InMemoryJobApplicationRepository,
 } from "./src/test/in-memory-repositories";
