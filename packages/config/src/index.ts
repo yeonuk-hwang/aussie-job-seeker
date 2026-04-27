@@ -63,45 +63,52 @@ function getEnv(key: string): string | undefined {
   return process.env[key];
 }
 
-export function loadConfig(): AppConfig {
+export function loadConfig(overrideEnv?: Record<string, string | undefined>): AppConfig {
+  const getValue = (key: string) => {
+    if (overrideEnv) {
+      return overrideEnv[key];
+    }
+    return getEnv(key);
+  };
+
   try {
     const rawConfig = {
-      nodeEnv: getEnv('NODE_ENV'),
+      nodeEnv: getValue('NODE_ENV'),
       database: {
-        path: getEnv('DB_PATH') || getDefaultDbPath(getEnv('NODE_ENV')),
+        path: getValue('DB_PATH') || getDefaultDbPath(getValue('NODE_ENV')),
       },
       browser: {
-        authSessionDir: getEnv('AUTH_SESSION_DIR') || getDefaultAuthDir(),
-        timeout: getEnv('BROWSER_TIMEOUT') ? parseInt(getEnv('BROWSER_TIMEOUT')!, 10) : undefined,
-        elementTimeout: getEnv('ELEMENT_TIMEOUT') ? parseInt(getEnv('ELEMENT_TIMEOUT')!, 10) : undefined,
+        authSessionDir: getValue('AUTH_SESSION_DIR') || getDefaultAuthDir(),
+        timeout: getValue('BROWSER_TIMEOUT') ? parseInt(getValue('BROWSER_TIMEOUT')!, 10) : undefined,
+        elementTimeout: getValue('ELEMENT_TIMEOUT') ? parseInt(getValue('ELEMENT_TIMEOUT')!, 10) : undefined,
         viewport: {
-          width: getEnv('VIEWPORT_WIDTH') ? parseInt(getEnv('VIEWPORT_WIDTH')!, 10) : undefined,
-          height: getEnv('VIEWPORT_HEIGHT') ? parseInt(getEnv('VIEWPORT_HEIGHT')!, 10) : undefined,
+          width: getValue('VIEWPORT_WIDTH') ? parseInt(getValue('VIEWPORT_WIDTH')!, 10) : undefined,
+          height: getValue('VIEWPORT_HEIGHT') ? parseInt(getValue('VIEWPORT_HEIGHT')!, 10) : undefined,
         },
       },
       llm: {
-        apiKey: getEnv('GOOGLE_GENERATIVE_AI_API_KEY'),
-        model: getEnv('GOOGLE_GENERATIVE_AI_MODEL'),
+        apiKey: getValue('GOOGLE_GENERATIVE_AI_API_KEY'),
+        model: getValue('GOOGLE_GENERATIVE_AI_MODEL'),
       },
       scraping: {
-        navigationTimeout: getEnv('NAVIGATION_TIMEOUT') ? parseInt(getEnv('NAVIGATION_TIMEOUT')!, 10) : undefined,
-        elementTimeout: getEnv('ELEMENT_TIMEOUT') ? parseInt(getEnv('ELEMENT_TIMEOUT')!, 10) : undefined,
-        defaultMaxPages: getEnv('MAX_PAGES') ? parseInt(getEnv('MAX_PAGES')!, 10) : undefined,
+        navigationTimeout: getValue('NAVIGATION_TIMEOUT') ? parseInt(getValue('NAVIGATION_TIMEOUT')!, 10) : undefined,
+        elementTimeout: getValue('ELEMENT_TIMEOUT') ? parseInt(getValue('ELEMENT_TIMEOUT')!, 10) : undefined,
+        defaultMaxPages: getValue('MAX_PAGES') ? parseInt(getValue('MAX_PAGES')!, 10) : undefined,
         delayBetweenRequests: {
-          min: getEnv('DELAY_MIN') ? parseInt(getEnv('DELAY_MIN')!, 10) : undefined,
-          max: getEnv('DELAY_MAX') ? parseInt(getEnv('DELAY_MAX')!, 10) : undefined,
+          min: getValue('DELAY_MIN') ? parseInt(getValue('DELAY_MIN')!, 10) : undefined,
+          max: getValue('DELAY_MAX') ? parseInt(getValue('DELAY_MAX')!, 10) : undefined,
         },
         delayPageLoad: {
-          min: getEnv('DELAY_PAGE_LOAD_MIN') ? parseInt(getEnv('DELAY_PAGE_LOAD_MIN')!, 10) : undefined,
-          max: getEnv('DELAY_PAGE_LOAD_MAX') ? parseInt(getEnv('DELAY_PAGE_LOAD_MAX')!, 10) : undefined,
+          min: getValue('DELAY_PAGE_LOAD_MIN') ? parseInt(getValue('DELAY_PAGE_LOAD_MIN')!, 10) : undefined,
+          max: getValue('DELAY_PAGE_LOAD_MAX') ? parseInt(getValue('DELAY_PAGE_LOAD_MAX')!, 10) : undefined,
         },
         delayPageNavigation: {
-          min: getEnv('DELAY_PAGE_NAV_MIN') ? parseInt(getEnv('DELAY_PAGE_NAV_MIN')!, 10) : undefined,
-          max: getEnv('DELAY_PAGE_NAV_MAX') ? parseInt(getEnv('DELAY_PAGE_NAV_MAX')!, 10) : undefined,
+          min: getValue('DELAY_PAGE_NAV_MIN') ? parseInt(getValue('DELAY_PAGE_NAV_MIN')!, 10) : undefined,
+          max: getValue('DELAY_PAGE_NAV_MAX') ? parseInt(getValue('DELAY_PAGE_NAV_MAX')!, 10) : undefined,
         },
         retry: {
-          maxRetries: getEnv('SCRAPE_MAX_RETRIES') ? parseInt(getEnv('SCRAPE_MAX_RETRIES')!, 10) : undefined,
-          retryDelay: getEnv('SCRAPE_RETRY_DELAY') ? parseInt(getEnv('SCRAPE_RETRY_DELAY')!, 10) : undefined,
+          maxRetries: getValue('SCRAPE_MAX_RETRIES') ? parseInt(getValue('SCRAPE_MAX_RETRIES')!, 10) : undefined,
+          retryDelay: getValue('SCRAPE_RETRY_DELAY') ? parseInt(getValue('SCRAPE_RETRY_DELAY')!, 10) : undefined,
         },
       },
     };

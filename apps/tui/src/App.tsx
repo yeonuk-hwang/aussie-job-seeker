@@ -472,6 +472,7 @@ export function App() {
             onRemove={async (id) => {
               await core.excludedCompanies.remove(id);
               await refreshExcluded();
+              await jobListRef.current?.refresh();
               notify("Company removed from exclusion");
             }}
             onClose={() => setShowExcluded(false)}

@@ -5,7 +5,7 @@ import { JobTable } from "./JobTable.js";
 import { JobPreview } from "./JobPreview.js";
 import { COLORS } from "../lib/constants.js";
 import { formatStatus } from "../lib/format.js";
-import { fuzzySearchJobs } from "../lib/fuzzySearch.js";
+import { executeExcludeCompany } from "../lib/excludeCompanyLogic.js";
 import type { Job } from "@job-seeker/core";
 
 export interface JobListTabHandle {
@@ -98,15 +98,15 @@ export const JobListTab = forwardRef<JobListTabHandle, JobListTabProps>(
       },
       excludeCompany: async () => {
         if (!selectedJob?.company_name) return;
-        try {
-          await core.excludedCompanies.add(selectedJob.company_name);
-          onNotification(`Excluded ${selectedJob.company_name}`);
-          await refresh();
-          setSelectedIndex((i) => clampIndex(i));
-          onExcludeCompany?.();
-        } catch (err) {
-          onNotification(`Failed: ${err}`);
-        }
+        await executeExcludeCompany({
+          companyName: selectedJob.company_name,
+          addExcluded: (name) => core.excludedCompanies.add(name),
+          refresh,
+          clampIndex,
+          setSelectedIndex,
+          onNotification,
+          onExcludeCompany,
+        });
       },
       moveDown: () => setSelectedIndex((i) => clampIndex(i + 1)),
       moveUp: () => setSelectedIndex((i) => clampIndex(i - 1)),
