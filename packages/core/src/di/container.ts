@@ -44,6 +44,10 @@ function getDefaultScrapingConfig(): ScraperConfig {
   };
 }
 
+function getDefaultLogDir(): string {
+  return join(envPaths("job-seeker", { suffix: "" }).data, "logs");
+}
+
 export function createCore(
   config: CoreConfig,
   overrides?: {
@@ -59,9 +63,14 @@ export function createCore(
   },
 ): JobSeekerCore {
   // Configure logger
+  const logConfig: Parameters<typeof Logger.configure>[0] = {
+    enableFile: true,
+    logDir: getDefaultLogDir(),
+  };
   if (config.logLevel) {
-    Logger.configure({ level: config.logLevel });
+    logConfig.level = config.logLevel;
   }
+  Logger.configure(logConfig);
 
   const db = getDatabase(config.databasePath);
 

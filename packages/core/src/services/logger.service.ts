@@ -1,10 +1,14 @@
 import { LogLevel, type LogEntry } from "../types";
+import { appendFileSync, mkdirSync } from "fs";
+import { join } from "path";
 
 export type LogContext = Record<string, any>;
 
 export interface LoggerConfig {
   level: LogLevel;
   enableConsole: boolean;
+  enableFile: boolean;
+  logDir: string;
   enableTimestamp: boolean;
 }
 
@@ -14,6 +18,8 @@ export class Logger {
   private static config: LoggerConfig = {
     level: LogLevel.INFO,
     enableConsole: true,
+    enableFile: false,
+    logDir: "",
     enableTimestamp: true,
   };
 
@@ -24,6 +30,9 @@ export class Logger {
 
   static configure(config: Partial<LoggerConfig>): void {
     Logger.config = { ...Logger.config, ...config };
+    if (Logger.config.enableFile && Logger.config.logDir) {
+      mkdirSync(Logger.config.logDir, { recursive: true });
+    }
   }
 
   static getLevel(): LogLevel {
@@ -69,6 +78,15 @@ export class Logger {
     return parts.join(" ");
   }
 
+  private getLogFilePath(): string {
+    const date = new Date().toISOString().split("T")[0];
+    const fileName =
+      this.category === "ScraperService"
+        ? `scrape-${date}.log`
+        : `app-${date}.log`;
+    return join(Logger.config.logDir, fileName);
+  }
+
   private log(level: LogLevel, message: string, data?: any): void {
     if (!this.shouldLog(level)) return;
 
@@ -81,6 +99,14 @@ export class Logger {
         console.warn(formatted);
       } else {
         console.log(formatted);
+      }
+    }
+
+    if (Logger.config.enableFile && Logger.config.logDir) {
+      try {
+        appendFileSync(this.getLogFilePath(), formatted + "\n");
+      } catch {
+        // Silently fail if file logging is unavailable
       }
     }
   }
