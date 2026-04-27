@@ -1,4 +1,4 @@
-import { useState, useCallback, forwardRef, useImperativeHandle, useEffect } from "react";
+import { useState, useCallback, forwardRef, useImperativeHandle, useEffect, useMemo } from "react";
 import { useCore } from "../context/CoreContext.js";
 import { useJobList } from "../hooks/useJobList.js";
 import { JobTable } from "./JobTable.js";
@@ -6,6 +6,7 @@ import { JobPreview } from "./JobPreview.js";
 import { COLORS } from "../lib/constants.js";
 import { formatStatus } from "../lib/format.js";
 import type { Job } from "@job-seeker/core";
+import Fuse from "fuse.js";
 
 export interface JobListTabHandle {
   getSelectedJob: () => Job | null;
@@ -24,10 +25,11 @@ interface JobListTabProps {
   showPreview: boolean;
   searchQuery: string;
   onNotification: (msg: string) => void;
+  onExcludeCompany?: () => void;
 }
 
 export const JobListTab = forwardRef<JobListTabHandle, JobListTabProps>(
-  function JobListTab({ showPreview, searchQuery, onNotification }, ref) {
+  function JobListTab({ showPreview, searchQuery, onNotification, onExcludeCompany }, ref) {
     const core = useCore();
     const { jobs, loading, error, refresh } = useJobList(
       useCallback(() => core.jobs.listPassedFilter(), [core]),
@@ -37,24 +39,27 @@ export const JobListTab = forwardRef<JobListTabHandle, JobListTabProps>(
     const [selectedStatus, setSelectedStatus] = useState<string | null>(null);
 
     // Compute filtered jobs BEFORE any hooks reference selectedJob
-    const filteredJobs = searchQuery
-      ? jobs.filter((j) => {
-          const q = searchQuery.toLowerCase();
-          const fields = [
-            j.position,
-            j.company_name,
-            j.platform,
-            j.location_city,
-            j.work_type,
-            j.work_model,
-            j.tech_stack,
-          ]
-            .filter(Boolean)
-            .join(" ")
-            .toLowerCase();
-          return fields.includes(q);
-        })
-      : jobs;
+    const fuse = useMemo(
+      () =>
+        new Fuse(jobs, {
+          keys: [
+            "position",
+            "company_name",
+            "platform",
+            "location_city",
+            "work_type",
+            "work_model",
+            "tech_stack",
+          ],
+          threshold: 0.4,
+        }),
+      [jobs],
+    );
+
+    const filteredJobs = useMemo(() => {
+      if (!searchQuery) return jobs;
+      return fuse.search(searchQuery).map((r) => r.item);
+    }, [searchQuery, jobs, fuse]);
 
     const selectedJob = filteredJobs[selectedIndex] || null;
 
@@ -115,6 +120,7 @@ export const JobListTab = forwardRef<JobListTabHandle, JobListTabProps>(
           onNotification(`Excluded ${selectedJob.company_name}`);
           await refresh();
           setSelectedIndex((i) => clampIndex(i));
+          onExcludeCompany?.();
         } catch (err) {
           onNotification(`Failed: ${err}`);
         }

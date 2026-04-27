@@ -1,9 +1,10 @@
-import { useState, useCallback, forwardRef, useImperativeHandle, useEffect } from "react";
+import { useState, useCallback, forwardRef, useImperativeHandle, useEffect, useMemo } from "react";
 import { useCore } from "../context/CoreContext.js";
 import { useJobList } from "../hooks/useJobList.js";
 import { JobTable } from "./JobTable.js";
 import { COLORS } from "../lib/constants.js";
 import type { Job } from "@job-seeker/core";
+import Fuse from "fuse.js";
 
 export interface AppliedJobsTabHandle {
   getSelectedJob: () => Job | null;
@@ -50,25 +51,44 @@ export const AppliedJobsTab = forwardRef<AppliedJobsTabHandle, AppliedJobsTabPro
       fetchStatuses();
     }, [jobs, core]);
 
-    const filteredJobs = searchQuery
-      ? jobs.filter((j) => {
-          const q = searchQuery.toLowerCase();
-          const fields = [
-            j.position,
-            j.company_name,
-            j.platform,
-            j.location_city,
-            j.work_type,
-            j.work_model,
-            j.tech_stack,
-            statusMap.get(j.id!),
-          ]
-            .filter(Boolean)
-            .join(" ")
-            .toLowerCase();
-          return fields.includes(q);
-        })
-      : jobs;
+    const fuseDocs = useMemo(
+      () =>
+        jobs.map((j) => ({
+          job: j,
+          position: j.position,
+          company_name: j.company_name,
+          platform: j.platform,
+          location_city: j.location_city,
+          work_type: j.work_type,
+          work_model: j.work_model,
+          tech_stack: j.tech_stack,
+          status: statusMap.get(j.id!) || "",
+        })),
+      [jobs, statusMap],
+    );
+
+    const fuse = useMemo(
+      () =>
+        new Fuse(fuseDocs, {
+          keys: [
+            "position",
+            "company_name",
+            "platform",
+            "location_city",
+            "work_type",
+            "work_model",
+            "tech_stack",
+            "status",
+          ],
+          threshold: 0.4,
+        }),
+      [fuseDocs],
+    );
+
+    const filteredJobs = useMemo(() => {
+      if (!searchQuery) return jobs;
+      return fuse.search(searchQuery).map((r) => r.item.job);
+    }, [searchQuery, jobs, fuse]);
 
     const selectedJob = filteredJobs[selectedIndex] || null;
 
