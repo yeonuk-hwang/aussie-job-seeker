@@ -1,6 +1,12 @@
-// Core Facade - 딱 하나만 export
-export { JobSeekerCore, createCore } from "./src/core";
-export type { CoreConfig, SearchUrlListItem } from "./src/core";
+// Core Facade
+export {
+  JobSeekerCore,
+  SearchUrlFacade,
+  JobFacade,
+  ScrapingFacade,
+} from "./src/core";
+export type { CoreConfig, CoreDependencies } from "./src/core";
+export { createCore } from "./src/di/container";
 
 // Public Types
 export type {
@@ -13,20 +19,41 @@ export type {
   FilterCategory,
 } from "./src/schema";
 
-export {
-  LogLevel,
-} from "./src/types";
-
+export { LogLevel } from "./src/types";
 export type {
   Platform,
   ScraperOptions,
   ScraperResult,
 } from "./src/types";
 
-// Service Types
-export type { SearchUrlInput } from "./src/services/search-url.service";
-export type { ScrapeResult } from "./src/services/scraper.service";
+// LLM
+export type { LLMProvider } from "./src/llm";
+export { GoogleLLMProvider, analyzeJobPosting } from "./src/llm";
+export type { JobAnalysisResult } from "./src/llm/schemas";
 
-// Query Service
-export { loadSavedQueries, getQueryByAlias, listQueryAliases } from "./src/services/query.service";
-export type { SavedQuery } from "./src/services/query.service";
+// Services
+export type { ScrapeResult } from "./src/services/scraper.service";
+export type { SearchUrlInput } from "./src/services/search-url.service";
+
+// Repositories (for advanced usage / testing)
+export type { JobRepository, SearchUrlRepository } from "./src/repositories";
+export {
+  SQLiteJobRepository,
+  SQLiteSearchUrlRepository,
+} from "./src/repositories";
+
+// Scrapers
+export { BaseScraper } from "./src/scrapers/base-scraper";
+export {
+  createScraper,
+  registerPlatform,
+  listRegisteredPlatforms,
+} from "./src/scrapers";
+export { SeekScraper } from "./src/scrapers/seek-scraper";
+export { LinkedInScraper } from "./src/scrapers/linkedin-scraper";
+
+// Test utilities
+export {
+  InMemoryJobRepository,
+  InMemorySearchUrlRepository,
+} from "./src/test/in-memory-repositories";

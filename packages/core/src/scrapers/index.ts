@@ -1,21 +1,27 @@
 import type { Page } from "playwright-core";
+import type { ScraperConfig } from "@job-seeker/config";
 import type { BaseScraper } from "./base-scraper";
 import { SeekScraper } from "./seek-scraper";
 import { LinkedInScraper } from "./linkedin-scraper";
-import type { Platform } from "../types";
+import {
+  registerPlatform,
+  createScraper as createScraperFromRegistry,
+  listRegisteredPlatforms,
+} from "./registry";
+
+// Register built-in platforms
+registerPlatform("seek", (page: Page, config: ScraperConfig) => new SeekScraper(page, config));
+registerPlatform("linkedin", (page: Page, config: ScraperConfig) => new LinkedInScraper(page, config));
 
 export type { BaseScraper } from "./base-scraper";
-
-export function createScraper(platform: Platform, page: Page): BaseScraper {
-  switch (platform) {
-    case "seek":
-      return new SeekScraper(page);
-    case "linkedin":
-      return new LinkedInScraper(page);
-    default:
-      throw new Error(`Unsupported platform: ${platform}`);
-  }
-}
-
 export { SeekScraper } from "./seek-scraper";
 export { LinkedInScraper } from "./linkedin-scraper";
+export { registerPlatform, listRegisteredPlatforms } from "./registry";
+
+export function createScraper(
+  platform: string,
+  page: Page,
+  config: ScraperConfig,
+): BaseScraper {
+  return createScraperFromRegistry(platform, page, config);
+}

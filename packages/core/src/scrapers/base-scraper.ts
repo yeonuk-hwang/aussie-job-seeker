@@ -1,13 +1,20 @@
-import type { Page } from 'playwright-core';
-import type { ScraperOptions, ScraperResult } from '../types';
+import type { Page } from "playwright-core";
+import type { ScraperConfig } from "@job-seeker/config";
+import type { ScraperOptions, ScraperResult } from "../types";
 
 export abstract class BaseScraper {
-  constructor(protected page: Page) {}
+  constructor(
+    protected page: Page,
+    protected config: ScraperConfig,
+  ) {}
 
   abstract get name(): string;
-  
-  abstract scrapeSearchResults(url: string, options?: ScraperOptions): Promise<ScraperResult>;
-  
+
+  abstract scrapeSearchResults(
+    url: string,
+    options?: ScraperOptions,
+  ): Promise<ScraperResult>;
+
   abstract fetchJobDetail(postingId: string): Promise<{
     detail: string | null;
     error?: string;
@@ -17,7 +24,7 @@ export abstract class BaseScraper {
     isLoggedIn: boolean;
     username?: string;
   }> {
-    throw new Error('checkLoginStatus not implemented');
+    throw new Error("checkLoginStatus not implemented");
   }
 
   protected async randomDelay(minMs: number, maxMs: number): Promise<void> {

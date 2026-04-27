@@ -1,0 +1,1 @@
+DROP TABLE `scraping_progress`;

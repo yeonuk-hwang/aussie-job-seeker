@@ -1,0 +1,94 @@
+import envPaths from "env-paths";
+import { join } from "path";
+import type { AppConfig, ScraperConfig } from "@job-seeker/config";
+import { getDatabase } from "../db";
+import {
+  SQLiteSearchUrlRepository,
+  SQLiteJobRepository,
+} from "../repositories";
+import { SearchUrlService } from "../services/search-url.service";
+import { JobService } from "../services/job.service";
+import { BrowserService } from "../services/browser.service";
+import { JobProcessor } from "../services/job-processor";
+import { ScraperService } from "../services/scraper.service";
+import { Logger } from "../services/logger.service";
+import { JobSeekerCore } from "../core";
+import type { LLMProvider } from "../llm";
+import { LogLevel } from "../types";
+
+export interface CoreConfig {
+  databasePath: string;
+  logLevel?: LogLevel;
+  browser?: {
+    authSessionDir?: string;
+  };
+  scraping?: ScraperConfig;
+  llmProvider?: LLMProvider;
+}
+
+function getDefaultAuthDir(): string {
+  return join(envPaths("job-seeker", { suffix: "" }).data, "auth-session");
+}
+
+function getDefaultScrapingConfig(): ScraperConfig {
+  return {
+    navigationTimeout: 45000,
+    elementTimeout: 15000,
+    defaultMaxPages: 10,
+    delayBetweenRequests: { min: 4000, max: 6000 },
+    delayPageLoad: { min: 2000, max: 4000 },
+    delayPageNavigation: { min: 3000, max: 5000 },
+    retry: { maxRetries: 3, retryDelay: 5000 },
+  };
+}
+
+export function createCore(
+  config: CoreConfig,
+  overrides?: {
+    searchUrlRepo?: InstanceType<typeof SQLiteSearchUrlRepository>;
+    jobRepo?: InstanceType<typeof SQLiteJobRepository>;
+    searchUrlService?: SearchUrlService;
+    jobService?: JobService;
+    browserService?: BrowserService;
+    jobProcessor?: JobProcessor;
+    scraperService?: ScraperService;
+  },
+): JobSeekerCore {
+  // Configure logger
+  if (config.logLevel) {
+    Logger.configure({ level: config.logLevel });
+  }
+
+  const db = getDatabase(config.databasePath);
+
+  const searchUrlRepo =
+    overrides?.searchUrlRepo ?? new SQLiteSearchUrlRepository(db);
+  const jobRepo =
+    overrides?.jobRepo ?? new SQLiteJobRepository(db);
+
+  const searchUrlService =
+    overrides?.searchUrlService ?? new SearchUrlService(searchUrlRepo);
+  const jobService =
+    overrides?.jobService ?? new JobService(jobRepo);
+
+  const authSessionDir =
+    config.browser?.authSessionDir || getDefaultAuthDir();
+  const browserService =
+    overrides?.browserService ?? new BrowserService(authSessionDir);
+
+  const scrapingConfig = config.scraping ?? getDefaultScrapingConfig();
+
+  const jobProcessor =
+    overrides?.jobProcessor ??
+    new JobProcessor(jobRepo, config.llmProvider);
+
+  const scraperService =
+    overrides?.scraperService ??
+    new ScraperService(searchUrlRepo, jobRepo, browserService, jobProcessor, scrapingConfig);
+
+  return new JobSeekerCore({
+    searchUrlService,
+    jobService,
+    scraperService,
+  });
+}

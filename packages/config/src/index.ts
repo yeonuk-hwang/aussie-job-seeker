@@ -4,6 +4,11 @@ import { join } from "path";
 
 const paths = envPaths("job-seeker", { suffix: "" });
 
+const delayConfigSchema = z.object({
+  min: z.number().default(4000),
+  max: z.number().default(6000),
+});
+
 const configSchema = z.object({
   nodeEnv: z.enum(["development", "production", "test"]).default("development"),
   database: z.object({
@@ -13,6 +18,7 @@ const configSchema = z.object({
     authSessionDir: z.string(),
     timeout: z.number().default(60000),
     elementTimeout: z.number().default(15000),
+    navigationTimeout: z.number().default(45000),
     viewport: z.object({
       width: z.number().default(1920),
       height: z.number().default(1080),
@@ -22,9 +28,22 @@ const configSchema = z.object({
     apiKey: z.string().min(1, "GOOGLE_GENERATIVE_AI_API_KEY is required"),
     model: z.string().default("gemini-3.1-flash-lite-preview"),
   }),
+  scraping: z.object({
+    navigationTimeout: z.number().default(45000),
+    elementTimeout: z.number().default(15000),
+    defaultMaxPages: z.number().default(10),
+    delayBetweenRequests: delayConfigSchema,
+    delayPageLoad: delayConfigSchema.default({ min: 2000, max: 4000 }),
+    delayPageNavigation: delayConfigSchema.default({ min: 3000, max: 5000 }),
+    retry: z.object({
+      maxRetries: z.number().default(3),
+      retryDelay: z.number().default(5000),
+    }),
+  }),
 });
 
 export type AppConfig = z.infer<typeof configSchema>;
+export type ScraperConfig = AppConfig["scraping"];
 
 function getDefaultDbPath(nodeEnv: string | undefined): string {
   const isProd = nodeEnv === "production";
@@ -63,6 +82,27 @@ export function loadConfig(): AppConfig {
       llm: {
         apiKey: getEnv('GOOGLE_GENERATIVE_AI_API_KEY'),
         model: getEnv('GOOGLE_GENERATIVE_AI_MODEL'),
+      },
+      scraping: {
+        navigationTimeout: getEnv('NAVIGATION_TIMEOUT') ? parseInt(getEnv('NAVIGATION_TIMEOUT')!, 10) : undefined,
+        elementTimeout: getEnv('ELEMENT_TIMEOUT') ? parseInt(getEnv('ELEMENT_TIMEOUT')!, 10) : undefined,
+        defaultMaxPages: getEnv('MAX_PAGES') ? parseInt(getEnv('MAX_PAGES')!, 10) : undefined,
+        delayBetweenRequests: {
+          min: getEnv('DELAY_MIN') ? parseInt(getEnv('DELAY_MIN')!, 10) : undefined,
+          max: getEnv('DELAY_MAX') ? parseInt(getEnv('DELAY_MAX')!, 10) : undefined,
+        },
+        delayPageLoad: {
+          min: getEnv('DELAY_PAGE_LOAD_MIN') ? parseInt(getEnv('DELAY_PAGE_LOAD_MIN')!, 10) : undefined,
+          max: getEnv('DELAY_PAGE_LOAD_MAX') ? parseInt(getEnv('DELAY_PAGE_LOAD_MAX')!, 10) : undefined,
+        },
+        delayPageNavigation: {
+          min: getEnv('DELAY_PAGE_NAV_MIN') ? parseInt(getEnv('DELAY_PAGE_NAV_MIN')!, 10) : undefined,
+          max: getEnv('DELAY_PAGE_NAV_MAX') ? parseInt(getEnv('DELAY_PAGE_NAV_MAX')!, 10) : undefined,
+        },
+        retry: {
+          maxRetries: getEnv('SCRAPE_MAX_RETRIES') ? parseInt(getEnv('SCRAPE_MAX_RETRIES')!, 10) : undefined,
+          retryDelay: getEnv('SCRAPE_RETRY_DELAY') ? parseInt(getEnv('SCRAPE_RETRY_DELAY')!, 10) : undefined,
+        },
       },
     };
 

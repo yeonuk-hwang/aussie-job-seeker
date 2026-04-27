@@ -2,7 +2,7 @@ import type { drizzle } from "drizzle-orm/bun-sqlite";
 import { jobs, jobSearchUrls } from "../schema";
 import type { Job, NewJob } from "../schema";
 import type { JobAnalysisResult } from "../llm/analyzer";
-import { eq, and } from "drizzle-orm";
+import { eq, and, isNotNull } from "drizzle-orm";
 
 export interface JobRepository {
   // Create a new job - throws error if job already exists
@@ -198,7 +198,7 @@ export class SQLiteJobRepository implements JobRepository {
       .where(
         and(
           eq(jobs.platform, platform),
-          eq(jobs.analyzed_at, jobs.analyzed_at),
+          isNotNull(jobs.analyzed_at),
         )
       );
 

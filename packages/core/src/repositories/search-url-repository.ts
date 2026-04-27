@@ -1,7 +1,7 @@
 import type { drizzle } from "drizzle-orm/bun-sqlite";
-import { searchUrls, jobSearchUrls, scrapingProgress } from "../schema";
-import type { SearchUrl, NewSearchUrl, Progress, NewProgress } from "../schema";
-import { eq, and } from "drizzle-orm";
+import { searchUrls } from "../schema";
+import type { SearchUrl, NewSearchUrl } from "../schema";
+import { eq } from "drizzle-orm";
 
 export interface SearchUrlRepository {
   saveSearchUrl(searchUrl: NewSearchUrl): Promise<SearchUrl>;
@@ -11,8 +11,6 @@ export interface SearchUrlRepository {
   toggleSearchUrl(id: number, enabled: boolean): Promise<SearchUrl | null>;
   getSearchUrlById(id: number): Promise<SearchUrl | null>;
   deleteSearchUrl(id: number): Promise<boolean>;
-  getProgressBySearchUrlId(searchUrlId: number): Promise<Progress | null>;
-  saveProgress(progress: NewProgress): Promise<void>;
 }
 
 export class SQLiteSearchUrlRepository implements SearchUrlRepository {
@@ -86,35 +84,4 @@ export class SQLiteSearchUrlRepository implements SearchUrlRepository {
     return !!deleted;
   }
 
-  async getProgressBySearchUrlId(
-    searchUrlId: number,
-  ): Promise<Progress | null> {
-    const [progress] = await this.db
-      .select()
-      .from(scrapingProgress)
-      .where(eq(scrapingProgress.search_url_id, searchUrlId));
-
-    return progress || null;
-  }
-
-  async saveProgress(progress: NewProgress): Promise<void> {
-    await this.db
-      .insert(scrapingProgress)
-      .values({
-        search_url_id: progress.search_url_id,
-        last_processed_posting_id: progress.last_processed_posting_id,
-        completed_count: progress.completed_count,
-        total_count: progress.total_count,
-        updated_at: new Date(),
-      })
-      .onConflictDoUpdate({
-        target: scrapingProgress.search_url_id,
-        set: {
-          last_processed_posting_id: progress.last_processed_posting_id,
-          completed_count: progress.completed_count,
-          total_count: progress.total_count,
-          updated_at: new Date(),
-        },
-      });
-  }
 }

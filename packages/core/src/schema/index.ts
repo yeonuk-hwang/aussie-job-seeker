@@ -105,23 +105,6 @@ export const jobSearchUrls = sqliteTable(
   }),
 );
 
-export const scrapingProgress = sqliteTable("scraping_progress", {
-  id: integer("id").primaryKey({ autoIncrement: true }),
-  search_url_id: integer("search_url_id")
-    .notNull()
-    .references(() => searchUrls.id)
-    .unique(),
-  last_processed_posting_id: text("last_processed_posting_id"),
-  completed_count: integer("completed_count").default(0),
-  total_count: integer("total_count"),
-  created_at: integer("created_at", { mode: "timestamp" }).$defaultFn(
-    () => new Date(),
-  ),
-  updated_at: integer("updated_at", { mode: "timestamp" }).$defaultFn(
-    () => new Date(),
-  ),
-});
-
 // Export types
 export type Job = typeof jobs.$inferSelect;
 export type NewJob = typeof jobs.$inferInsert;
@@ -129,9 +112,6 @@ export type SearchUrl = typeof searchUrls.$inferSelect;
 export type NewSearchUrl = typeof searchUrls.$inferInsert;
 export type JobSearchUrl = typeof jobSearchUrls.$inferSelect;
 export type NewJobSearchUrl = typeof jobSearchUrls.$inferInsert;
-export type Progress = typeof scrapingProgress.$inferSelect;
-export type NewProgress = typeof scrapingProgress.$inferInsert;
-
 // Work type enum
 export type WorkType = "FULL_TIME" | "PART_TIME" | "CONTRACT" | "CASUAL";
 

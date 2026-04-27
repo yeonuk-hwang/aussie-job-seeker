@@ -15,6 +15,13 @@
       "when": 1775628284215,
       "tag": "0001_classy_unicorn",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1777190989515,
+      "tag": "0002_boring_gideon",
+      "breakpoints": true
     }
   ]
 }
