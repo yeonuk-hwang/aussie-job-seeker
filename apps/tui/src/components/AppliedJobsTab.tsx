@@ -3,8 +3,8 @@ import { useCore } from "../context/CoreContext.js";
 import { useJobList } from "../hooks/useJobList.js";
 import { JobTable } from "./JobTable.js";
 import { COLORS } from "../lib/constants.js";
+import { fuzzySearchAppliedJobs } from "../lib/fuzzySearch.js";
 import type { Job } from "@job-seeker/core";
-import Fuse from "fuse.js";
 
 export interface AppliedJobsTabHandle {
   getSelectedJob: () => Job | null;
@@ -67,28 +67,10 @@ export const AppliedJobsTab = forwardRef<AppliedJobsTabHandle, AppliedJobsTabPro
       [jobs, statusMap],
     );
 
-    const fuse = useMemo(
-      () =>
-        new Fuse(fuseDocs, {
-          keys: [
-            "position",
-            "company_name",
-            "platform",
-            "location_city",
-            "work_type",
-            "work_model",
-            "tech_stack",
-            "status",
-          ],
-          threshold: 0.4,
-        }),
-      [fuseDocs],
-    );
-
     const filteredJobs = useMemo(() => {
       if (!searchQuery) return jobs;
-      return fuse.search(searchQuery).map((r) => r.item.job);
-    }, [searchQuery, jobs, fuse]);
+      return fuzzySearchAppliedJobs(fuseDocs, searchQuery).map((r) => r.job);
+    }, [searchQuery, jobs, fuseDocs]);
 
     const selectedJob = filteredJobs[selectedIndex] || null;
 

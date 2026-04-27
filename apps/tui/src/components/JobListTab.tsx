@@ -5,8 +5,8 @@ import { JobTable } from "./JobTable.js";
 import { JobPreview } from "./JobPreview.js";
 import { COLORS } from "../lib/constants.js";
 import { formatStatus } from "../lib/format.js";
+import { fuzzySearchJobs } from "../lib/fuzzySearch.js";
 import type { Job } from "@job-seeker/core";
-import Fuse from "fuse.js";
 
 export interface JobListTabHandle {
   getSelectedJob: () => Job | null;
@@ -39,27 +39,10 @@ export const JobListTab = forwardRef<JobListTabHandle, JobListTabProps>(
     const [selectedStatus, setSelectedStatus] = useState<string | null>(null);
 
     // Compute filtered jobs BEFORE any hooks reference selectedJob
-    const fuse = useMemo(
-      () =>
-        new Fuse(jobs, {
-          keys: [
-            "position",
-            "company_name",
-            "platform",
-            "location_city",
-            "work_type",
-            "work_model",
-            "tech_stack",
-          ],
-          threshold: 0.4,
-        }),
-      [jobs],
-    );
-
     const filteredJobs = useMemo(() => {
       if (!searchQuery) return jobs;
-      return fuse.search(searchQuery).map((r) => r.item);
-    }, [searchQuery, jobs, fuse]);
+      return fuzzySearchJobs(jobs, searchQuery);
+    }, [searchQuery, jobs]);
 
     const selectedJob = filteredJobs[selectedIndex] || null;
 
