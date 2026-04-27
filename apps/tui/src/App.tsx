@@ -1,5 +1,6 @@
 import { useState, useCallback, useEffect, useRef } from "react";
 import { useKeyboard, useRenderer, useTerminalDimensions } from "@opentui/react";
+import { RGBA, VignetteEffect } from "@opentui/core";
 import { createCore, type JobSeekerCore } from "@job-seeker/core";
 import { loadConfig } from "@job-seeker/config";
 import { CoreContext } from "./context/CoreContext.js";
@@ -18,6 +19,11 @@ import { TABS, type TabId, COLORS } from "./lib/constants.js";
 
 export function App() {
   const renderer = useRenderer();
+  useEffect(() => {
+    const fx = new VignetteEffect(0);
+    const post = fx.apply.bind(fx);
+    renderer.addPostProcessFn(post);
+  }, [renderer]);
   const { height } = useTerminalDimensions();
   // Approximate visible rows: terminal height - header(1) - status(1) - column header(1) - count(1) - margins(2)
   const pageSize = Math.max(1, height - 6);
@@ -390,6 +396,7 @@ export function App() {
   return (
     <CoreContext.Provider value={core}>
       <box
+        position="relative"
         flexDirection="column"
         width="100%"
         height="100%"
@@ -459,7 +466,7 @@ export function App() {
             height="100%"
             justifyContent="center"
             alignItems="center"
-            backgroundColor="rgba(0,0,0,0.3)"
+            backgroundColor={RGBA.fromInts(0, 0, 0, 150)}
             zIndex={100}
           >
             <HelpModal onClose={() => setShowHelp(false)} />
@@ -510,6 +517,7 @@ export function App() {
             justifyContent="center"
             alignItems="center"
             zIndex={100}
+            backgroundColor={RGBA.fromInts(0, 0, 0, 150)}
           >
             <AddSearchUrlModal
               onAdd={async (urlStr, title) => {
@@ -537,6 +545,7 @@ export function App() {
             justifyContent="center"
             alignItems="center"
             zIndex={100}
+            backgroundColor={RGBA.fromInts(0, 0, 0, 150)}
           >
             <EditSearchUrlModal
               initialUrl={editUrlData.url}

@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useLayoutEffect, useMemo } from "react";
 import { useKeyboard } from "@opentui/react";
+import { RGBA } from "@opentui/core";
 import { useCore } from "../context/CoreContext.js";
 import { COLORS } from "../lib/constants.js";
 import type { ApplicationStatus } from "@job-seeker/core";
@@ -223,6 +224,7 @@ export function StatusModal({ currentStatus, onSelect, onClose }: StatusModalPro
       justifyContent="center"
       alignItems="center"
       zIndex={200}
+      backgroundColor={RGBA.fromInts(0, 0, 0, 150)}
     >
       <box
         width={60}
@@ -230,7 +232,7 @@ export function StatusModal({ currentStatus, onSelect, onClose }: StatusModalPro
         border
         borderColor={COLORS.primary}
         flexDirection="column"
-        backgroundColor={COLORS.bg}
+      backgroundColor={RGBA.fromInts(26, 27, 38, 160)}
       >
         <box height={1} paddingX={1}>
           <text fg={COLORS.primary} bold>

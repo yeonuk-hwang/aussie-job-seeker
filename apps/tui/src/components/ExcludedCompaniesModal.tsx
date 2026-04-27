@@ -1,5 +1,6 @@
-import { useState, useCallback, useLayoutEffect, useMemo, useEffect, useRef } from "react";
+import { useState, useCallback, useLayoutEffect, useMemo, useEffect } from "react";
 import { useKeyboard } from "@opentui/react";
+import { RGBA } from "@opentui/core";
 import type { ExcludedCompany } from "@job-seeker/core";
 import { COLORS } from "../lib/constants.js";
 import { handleExcludedModalKey } from "../lib/excludedModalKeyboard.js";
@@ -32,20 +33,6 @@ export function ExcludedCompaniesModal({
   // Clamp selected index when filtered list shrinks
   useEffect(() => {
     setSelectedIndex((i) => Math.max(0, Math.min(filtered.length - 1, i)));
-  }, [filtered.length]);
-
-  // Auto-close when all items are removed (skip initial render)
-  const hasMountedRef = useRef(false);
-  const onCloseRef = useRef(onClose);
-  onCloseRef.current = onClose;
-  useEffect(() => {
-    if (!hasMountedRef.current) {
-      hasMountedRef.current = true;
-      return;
-    }
-    if (filtered.length === 0) {
-      onCloseRef.current();
-    }
   }, [filtered.length]);
 
   useKeyboard((key) => {
@@ -102,6 +89,7 @@ export function ExcludedCompaniesModal({
       justifyContent="center"
       alignItems="center"
       zIndex={200}
+      backgroundColor={RGBA.fromInts(0, 0, 0, 150)}
     >
       <box
         flexDirection="column"
@@ -152,10 +140,6 @@ export function ExcludedCompaniesModal({
             })}
           </box>
         )}
-        <box height={1} />
-        <text fg={COLORS.muted}>
-          Enter: include (remove)  Esc: close  j/k: nav
-        </text>
       </box>
     </box>
   );
