@@ -1,21 +1,20 @@
-import { useState, useCallback, forwardRef, useImperativeHandle } from "react";
+import { useState, useCallback, forwardRef, useImperativeHandle, useEffect } from "react";
 import { useCore } from "../context/CoreContext.js";
 import { useJobList } from "../hooks/useJobList.js";
 import { JobTable } from "./JobTable.js";
 import { COLORS } from "../lib/constants.js";
-import { cycleStatus, formatStatus } from "../lib/format.js";
 import type { Job } from "@job-seeker/core";
 
 export interface AppliedJobsTabHandle {
   getSelectedJob: () => Job | null;
   openUrl: () => void;
-  cycleStatus: (direction: 1 | -1) => Promise<void>;
   moveDown: () => void;
   moveUp: () => void;
   pageDown: (pageSize: number) => void;
   pageUp: (pageSize: number) => void;
   goToTop: () => void;
   goToBottom: () => void;
+  refresh: () => Promise<void>;
 }
 
 interface AppliedJobsTabProps {
@@ -27,9 +26,29 @@ export const AppliedJobsTab = forwardRef<AppliedJobsTabHandle, AppliedJobsTabPro
   function AppliedJobsTab({ searchQuery, onNotification }, ref) {
     const core = useCore();
     const { jobs, loading, error, refresh } = useJobList(
-      useCallback(() => core.jobs.listApplied(), [core]),
+      useCallback(() => core.jobApplications.listAppliedJobs(), [core]),
     );
     const [selectedIndex, setSelectedIndex] = useState(0);
+    const [statusMap, setStatusMap] = useState<Map<number, string>>(new Map());
+
+    // Fetch statuses for all applied jobs
+    useEffect(() => {
+      const fetchStatuses = async () => {
+        const map = new Map<number, string>();
+        for (const job of jobs) {
+          if (job.id) {
+            try {
+              const status = await core.jobApplications.getCurrentStatus(job.id);
+              if (status) map.set(job.id, status);
+            } catch {
+              // ignore
+            }
+          }
+        }
+        setStatusMap(map);
+      };
+      fetchStatuses();
+    }, [jobs, core]);
 
     const filteredJobs = searchQuery
       ? jobs.filter((j) => {
@@ -42,7 +61,7 @@ export const AppliedJobsTab = forwardRef<AppliedJobsTabHandle, AppliedJobsTabPro
             j.work_type,
             j.work_model,
             j.tech_stack,
-            (j as any).application_status,
+            statusMap.get(j.id!),
           ]
             .filter(Boolean)
             .join(" ")
@@ -72,20 +91,6 @@ export const AppliedJobsTab = forwardRef<AppliedJobsTabHandle, AppliedJobsTabPro
         spawn(cmd, [selectedJob.url], { detached: true, stdio: "ignore" }).unref();
         onNotification(`Opened ${selectedJob.position}`);
       },
-      cycleStatus: async (direction: 1 | -1) => {
-        if (!selectedJob) return;
-        const current = (selectedJob as any).application_status || null;
-        const next = cycleStatus(current, direction);
-        try {
-          await core.jobs.updateStatus(selectedJob.id, next);
-          onNotification(
-            `Status: ${formatStatus(current)} → ${formatStatus(next)}`,
-          );
-          await refresh();
-        } catch (err) {
-          onNotification(`Failed: ${err}`);
-        }
-      },
       moveDown: () => setSelectedIndex((i) => clampIndex(i + 1)),
       moveUp: () => setSelectedIndex((i) => clampIndex(i - 1)),
       pageDown: (pageSize: number) =>
@@ -94,6 +99,7 @@ export const AppliedJobsTab = forwardRef<AppliedJobsTabHandle, AppliedJobsTabPro
         setSelectedIndex((i) => clampIndex(i - pageSize)),
       goToTop: () => setSelectedIndex(0),
       goToBottom: () => setSelectedIndex(clampIndex(99999)),
+      refresh,
     }));
 
     if (loading) {
@@ -125,6 +131,7 @@ export const AppliedJobsTab = forwardRef<AppliedJobsTabHandle, AppliedJobsTabPro
           onSelect={setSelectedIndex}
           emptyMessage="No applied jobs found."
           variant="applied"
+          getStatus={(job) => statusMap.get(job.id!) || null}
         />
       </box>
     );

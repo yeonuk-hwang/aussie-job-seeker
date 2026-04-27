@@ -23,7 +23,6 @@ describe("formatJobLine", () => {
     is_filtered: false,
     filter_category: null,
     filter_explanation: null,
-    applied_at: null,
     analyzed_at: new Date("2024-06-20"),
     created_at: new Date(),
     updated_at: new Date(),
@@ -41,8 +40,7 @@ describe("formatJobLine", () => {
   });
 
   test("shows applied marker", () => {
-    const appliedJob = { ...baseJob, applied_at: new Date() };
-    const line = formatJobLine(appliedJob);
+    const line = formatJobLine(baseJob, true);
     expect(line).toContain("[✓]");
   });
 
@@ -78,7 +76,6 @@ describe("formatJobPreview", () => {
     is_filtered: false,
     filter_category: null,
     filter_explanation: null,
-    applied_at: null,
     analyzed_at: new Date("2024-06-20"),
     created_at: new Date(),
     updated_at: new Date(),
@@ -99,9 +96,13 @@ describe("formatJobPreview", () => {
     expect(text).toContain("React");
   });
 
-  test("shows applied status", () => {
-    const appliedJob = { ...baseJob, applied_at: new Date("2024-07-01") };
-    const lines = formatJobPreview(appliedJob);
-    expect(lines[0]).toContain("✓ Applied");
+  test("shows not applied status by default", () => {
+    const lines = formatJobPreview(baseJob);
+    expect(lines[0]).toContain("Not applied yet");
+  });
+
+  test("shows applied status when provided", () => {
+    const lines = formatJobPreview(baseJob, "APPLIED");
+    expect(lines[0]).toContain("Applied");
   });
 });

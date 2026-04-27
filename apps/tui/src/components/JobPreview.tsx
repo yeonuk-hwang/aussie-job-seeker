@@ -4,9 +4,10 @@ import { COLORS } from "../lib/constants.js";
 
 interface JobPreviewProps {
   job: Job | null;
+  status?: string | null;
 }
 
-export function JobPreview({ job }: JobPreviewProps) {
+export function JobPreview({ job, status }: JobPreviewProps) {
   if (!job) {
     return (
       <box
@@ -22,7 +23,7 @@ export function JobPreview({ job }: JobPreviewProps) {
     );
   }
 
-  const lines = formatJobPreview(job);
+  const lines = formatJobPreview(job, status);
 
   return (
     <box

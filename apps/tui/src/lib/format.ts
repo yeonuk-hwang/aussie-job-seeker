@@ -31,8 +31,8 @@ export function formatJobHeader(): string {
   ].join(SEP);
 }
 
-export function formatJobLine(job: Job): string {
-  const applied = job.applied_at ? "[✓] " : "[ ] ";
+export function formatJobLine(job: Job, isApplied?: boolean): string {
+  const applied = isApplied ? "[✓] " : "[ ] ";
   const platform = (job.platform || "N/A").padEnd(COLS.platform);
   const company = truncate(job.company_name || "Unknown", COLS.company - 2).padEnd(COLS.company);
   const position = truncate(job.position || "N/A", COLS.position - 2).padEnd(COLS.position);
@@ -59,23 +59,22 @@ export function formatAppliedJobHeader(): string {
   ].join(SEP);
 }
 
-export function formatAppliedJobLine(job: Job): string {
-  const applied = fmtDate(job.applied_at ? String(job.applied_at) : null).padEnd(COLS.applied + COLS.platform + 3);
+export function formatAppliedJobLine(job: Job, status: string | null): string {
+  const applied = fmtDate(job.analyzed_at ? String(job.analyzed_at) : null).padEnd(COLS.applied + COLS.platform + 3);
   const company = truncate(job.company_name || "Unknown", COLS.company - 2).padEnd(COLS.company);
   const position = truncate(job.position || "N/A", COLS.position - 2).padEnd(COLS.position);
   const city = truncate(job.location_city || "N/A", COLS.city - 2).padEnd(COLS.city);
-  const status = formatStatus((job as any).application_status).padEnd(14);
+  const statusStr = formatStatus(status).padEnd(14);
   const posted = fmtDate(job.posted_at).padEnd(COLS.posted);
   return [
-    applied, company, position, city, status, posted,
+    applied, company, position, city, statusStr, posted,
   ].join(SEP);
 }
 
-export function formatJobPreview(job: Job): string[] {
+export function formatJobPreview(job: Job, status?: string | null): string[] {
   const lines: string[] = [];
-  const status = (job as any).application_status;
-  const appliedText = job.applied_at
-    ? `[✓ ${formatStatus(status || "APPLIED")} on ${new Date(job.applied_at).toLocaleDateString()}]`
+  const appliedText = status
+    ? `[✓ ${formatStatus(status)}]`
     : "[ ] Not applied yet";
   lines.push(`${appliedText}  ${job.position || "N/A"}`);
   lines.push("");
@@ -128,35 +127,12 @@ export function formatJobPreview(job: Job): string[] {
 // Status helpers
 // ---------------------------------------------------------------------------
 
-export const APPLICATION_STATUSES = [
-  null,
-  "APPLIED",
-  "PHONE_SCREEN",
-  "INTERVIEW_SCHEDULED",
-  "INTERVIEW_DONE",
-  "OFFER",
-  "REJECTED",
-  "WITHDRAWN",
-  "GHOSTED",
-] as const;
-
-export type ApplicationStatus = (typeof APPLICATION_STATUSES)[number];
-
 export function formatStatus(status: string | null): string {
   if (!status) return "Not applied";
   return status
     .replace(/_/g, " ")
     .toLowerCase()
     .replace(/\b\w/g, (c) => c.toUpperCase());
-}
-
-export function cycleStatus(current: string | null, direction: 1 | -1 = 1): string | null {
-  const idx = APPLICATION_STATUSES.indexOf(current as any);
-  if (idx === -1) return direction === 1 ? "APPLIED" : null;
-  const next = idx + direction;
-  if (next < 0) return null;
-  if (next >= APPLICATION_STATUSES.length) return APPLICATION_STATUSES[APPLICATION_STATUSES.length - 1];
-  return APPLICATION_STATUSES[next];
 }
 
 // ---------------------------------------------------------------------------

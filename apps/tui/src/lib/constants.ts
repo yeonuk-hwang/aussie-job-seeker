@@ -16,4 +16,6 @@ export const COLORS = {
   bg: "#1a1b26",
   bgHighlight: "#24283b",
   fg: "#c0caf5",
+  selection: "#2e3c64",
+  selectionFg: "#a9b1d6",
 } as const;

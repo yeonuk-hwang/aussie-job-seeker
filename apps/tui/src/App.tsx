@@ -10,6 +10,9 @@ import { SearchUrlTab, type SearchUrlTabHandle } from "./components/SearchUrlTab
 import { AppliedJobsTab, type AppliedJobsTabHandle } from "./components/AppliedJobsTab.js";
 import { HelpModal } from "./components/HelpModal.js";
 import { ExcludedCompaniesModal } from "./components/ExcludedCompaniesModal.js";
+import { StatusModal } from "./components/StatusModal.js";
+import { AddSearchUrlModal } from "./components/AddSearchUrlModal.js";
+import { EditSearchUrlModal } from "./components/EditSearchUrlModal.js";
 import { useExcludedCompanies } from "./hooks/useExcludedCompanies.js";
 import { TABS, type TabId, COLORS } from "./lib/constants.js";
 
@@ -24,6 +27,13 @@ export function App() {
   const [showPreview, setShowPreview] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
   const [showExcluded, setShowExcluded] = useState(false);
+  const [showStatusModal, setShowStatusModal] = useState(false);
+  const [statusModalJobId, setStatusModalJobId] = useState<number | null>(null);
+  const [statusModalCurrent, setStatusModalCurrent] = useState<string | null>(null);
+  const [showAddModal, setShowAddModal] = useState(false);
+  const [showEditModal, setShowEditModal] = useState(false);
+  const [editUrlId, setEditUrlId] = useState<number | null>(null);
+  const [editUrlData, setEditUrlData] = useState<{ url: string; title: string } | null>(null);
   const [isSearchMode, setIsSearchMode] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [notification, setNotification] = useState<string | null>(null);
@@ -123,13 +133,32 @@ export function App() {
     }
   }, [activeTab]);
 
-  const handleCycleStatus = useCallback((direction: 1 | -1) => {
-    if (activeTab === "jobs") {
-      jobListRef.current?.cycleStatus(direction);
-    } else if (activeTab === "applied") {
-      appliedRef.current?.cycleStatus(direction);
+  const handleApplyOrChangeStatus = useCallback(async () => {
+    const job =
+      activeTab === "jobs"
+        ? jobListRef.current?.getSelectedJob()
+        : appliedRef.current?.getSelectedJob();
+    if (!job || !core) return;
+
+    const isApplied = await core.jobApplications.isApplied(job.id!);
+    if (!isApplied) {
+      // First time: instantly apply with default status
+      try {
+        await core.jobApplications.transitionStatus(job.id!, "APPLIED");
+        notify(`Applied: ${job.position}`);
+        await jobListRef.current?.refresh();
+        await appliedRef.current?.refresh?.();
+      } catch (err) {
+        notify(`Failed: ${err}`);
+      }
+    } else {
+      // Already applied: open status modal
+      const status = await core.jobApplications.getCurrentStatus(job.id!);
+      setStatusModalJobId(job.id!);
+      setStatusModalCurrent(status);
+      setShowStatusModal(true);
     }
-  }, [activeTab]);
+  }, [activeTab, core, notify]);
 
   const handleToggleUrl = useCallback(() => {
     if (activeTab === "urls") {
@@ -145,7 +174,19 @@ export function App() {
 
   const handleShowAddUrl = useCallback(() => {
     if (activeTab === "urls") {
-      searchUrlRef.current?.showAddModal();
+      setShowAddModal(true);
+    }
+  }, [activeTab]);
+
+  const handleShowEditUrl = useCallback(() => {
+    if (activeTab === "urls") {
+      const url = searchUrlRef.current;
+      const selected = url?.getSelectedUrl?.();
+      if (selected) {
+        setEditUrlId(selected.id);
+        setEditUrlData({ url: selected.url, title: selected.title || "" });
+        setShowEditModal(true);
+      }
     }
   }, [activeTab]);
 
@@ -161,6 +202,18 @@ export function App() {
         setShowExcluded(false);
         return;
       }
+      if (showStatusModal) {
+        setShowStatusModal(false);
+        return;
+      }
+      if (showAddModal) {
+        setShowAddModal(false);
+        return;
+      }
+      if (showEditModal) {
+        setShowEditModal(false);
+        return;
+      }
       if (isSearchMode) {
         setIsSearchMode(false);
         setSearchQuery("");
@@ -170,21 +223,21 @@ export function App() {
       return;
     }
 
-    if (key.name === "q" && !isSearchMode && !showHelp && !showExcluded) {
+    if (key.name === "q" && !isSearchMode && !showHelp && !showExcluded && !showAddModal && !showEditModal) {
       renderer.destroy();
       return;
     }
 
     // Help toggle
     if (key.name === "?" || (key.shift && key.name === "/")) {
-      if (!isSearchMode) {
+      if (!isSearchMode && !showAddModal && !showEditModal) {
         setShowHelp((h) => !h);
       }
       return;
     }
 
     // Modals and search block most keys
-    if (showHelp || showExcluded) {
+    if (showHelp || showExcluded || showStatusModal || showAddModal || showEditModal) {
       return;
     }
 
@@ -274,6 +327,11 @@ export function App() {
       return;
     }
 
+    if (key.name === "i" && activeTab === "urls") {
+      handleShowEditUrl();
+      return;
+    }
+
     if (key.name === "d" && activeTab === "urls") {
       handleDeleteUrl();
       return;
@@ -299,11 +357,7 @@ export function App() {
     }
 
     if (key.name === "a" && (activeTab === "jobs" || activeTab === "applied")) {
-      if (key.shift) {
-        handleCycleStatus(-1);
-      } else {
-        handleCycleStatus(1);
-      }
+      handleApplyOrChangeStatus();
       return;
     }
 
@@ -324,9 +378,9 @@ export function App() {
 
   const statusMessage =
     activeTab === "jobs"
-      ? "j/k:nav /:search Space:preview Enter:url x:exclude e:excluded a:status ?:help q:quit"
+      ? "j/k:nav /:search Space:preview Enter:url x:exclude e:excluded a:apply ?:help q:quit"
       : activeTab === "urls"
-        ? "j/k:nav e:toggle n:add d:delete s:scrape ?:help q:quit"
+        ? "j/k:nav e:toggle i:edit n:add d:delete s:scrape ?:help q:quit"
         : "j/k:nav /:search Enter:url a:status ?:help q:quit";
 
   return (
@@ -427,6 +481,83 @@ export function App() {
                 notify("Company removed from exclusion");
               }}
               onClose={() => setShowExcluded(false)}
+            />
+          </box>
+        )}
+
+        {showStatusModal && (
+          <StatusModal
+            currentStatus={statusModalCurrent}
+            onSelect={async (status) => {
+              if (statusModalJobId != null) {
+                try {
+                  await core?.jobApplications.transitionStatus(statusModalJobId, status);
+                  notify(`Status: ${status ?? "Reset"}`);
+                  // Refresh tabs
+                  await jobListRef.current?.refresh();
+                  await appliedRef.current?.refresh?.();
+                } catch (err) {
+                  notify(`Failed: ${err}`);
+                }
+              }
+              setShowStatusModal(false);
+            }}
+            onClose={() => setShowStatusModal(false)}
+          />
+        )}
+
+        {showAddModal && (
+          <box
+            position="absolute"
+            left={0}
+            top={0}
+            width="100%"
+            height="100%"
+            justifyContent="center"
+            alignItems="center"
+            zIndex={100}
+          >
+            <AddSearchUrlModal
+              onAdd={async (urlStr, title) => {
+                try {
+                  await core?.urls.add({ url: urlStr, title: title || undefined });
+                  notify("Added new search URL");
+                  await searchUrlRef.current?.scrapeSelected?.();
+                } catch (err) {
+                  notify(`Failed: ${err}`);
+                }
+                setShowAddModal(false);
+              }}
+              onClose={() => setShowAddModal(false)}
+            />
+          </box>
+        )}
+
+        {showEditModal && editUrlId != null && editUrlData && (
+          <box
+            position="absolute"
+            left={0}
+            top={0}
+            width="100%"
+            height="100%"
+            justifyContent="center"
+            alignItems="center"
+            zIndex={100}
+          >
+            <EditSearchUrlModal
+              initialUrl={editUrlData.url}
+              initialTitle={editUrlData.title}
+              onSave={async (urlStr, title) => {
+                try {
+                  await core?.urls.update(editUrlId, { url: urlStr, title: title || undefined });
+                  notify("Updated search URL");
+                  await searchUrlRef.current?.scrapeSelected?.();
+                } catch (err) {
+                  notify(`Failed: ${err}`);
+                }
+                setShowEditModal(false);
+              }}
+              onClose={() => setShowEditModal(false)}
             />
           </box>
         )}

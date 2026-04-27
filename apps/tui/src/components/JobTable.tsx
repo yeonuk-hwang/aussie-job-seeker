@@ -10,6 +10,8 @@ interface JobTableProps {
   onSelect: (index: number) => void;
   emptyMessage?: string;
   variant?: "default" | "applied";
+  isApplied?: (job: Job) => boolean;
+  getStatus?: (job: Job) => string | null;
 }
 
 export function JobTable({
@@ -18,6 +20,8 @@ export function JobTable({
   onSelect,
   emptyMessage = "No jobs found.",
   variant = "default",
+  isApplied,
+  getStatus,
 }: JobTableProps) {
   const { height } = useTerminalDimensions();
   const visibleCount = Math.max(5, height - 3);
@@ -59,11 +63,16 @@ export function JobTable({
   }
 
   const headerText = variant === "applied" ? formatAppliedJobHeader() : formatJobHeader();
-  const formatLine = variant === "applied" ? formatAppliedJobLine : formatJobLine;
+  const formatLine = (job: Job) => {
+    if (variant === "applied") {
+      return formatAppliedJobLine(job, getStatus ? getStatus(job) : null);
+    }
+    return formatJobLine(job, isApplied ? isApplied(job) : false);
+  };
 
   return (
     <box flexDirection="column" flexGrow={1}>
-      <box height={1} paddingX={1} backgroundColor={COLORS.bgHighlight}>
+      <box height={1} paddingX={1}>
         <text fg={COLORS.muted}>{headerText}</text>
       </box>
 
@@ -74,21 +83,21 @@ export function JobTable({
             const isSelected = actualIndex === selectedIndex;
             const line = formatLine(job);
             return (
-              <box
+                <box
                 key={job.id}
                 flexDirection="row"
                 height={1}
-                backgroundColor={isSelected ? COLORS.primary : undefined}
                 onMouseDown={() => onSelect(actualIndex)}
               >
                 <text
                   fg={
                     isSelected
-                      ? COLORS.bg
-                      : job.applied_at
+                      ? COLORS.primary
+                      : isApplied && isApplied(job)
                         ? COLORS.success
                         : COLORS.fg
                   }
+                  bold={isSelected}
                 >
                   {line}
                 </text>
@@ -98,7 +107,7 @@ export function JobTable({
         </box>
 
         {showScrollbar && (
-          <box width={1} flexDirection="column" backgroundColor={COLORS.bgHighlight}>
+          <box width={1} flexDirection="column">
             {scrollbarChars.map((ch, i) => (
               <text key={i} fg={COLORS.muted}>{ch}</text>
             ))}

@@ -23,7 +23,7 @@ export function HelpModal({ onClose }: HelpModalProps) {
       { keys: "Enter", action: "Open job URL in browser" },
       { keys: "x", action: "Exclude current company" },
       { keys: "e", action: "Show excluded companies" },
-      { keys: "a", action: "Mark job as applied" },
+      { keys: "a", action: "Apply job / change status" },
     ]},
     { category: "General", items: [
       { keys: "?", action: "Toggle this help" },

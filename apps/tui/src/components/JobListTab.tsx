@@ -1,17 +1,16 @@
-import { useState, useCallback, forwardRef, useImperativeHandle } from "react";
+import { useState, useCallback, forwardRef, useImperativeHandle, useEffect } from "react";
 import { useCore } from "../context/CoreContext.js";
 import { useJobList } from "../hooks/useJobList.js";
 import { JobTable } from "./JobTable.js";
 import { JobPreview } from "./JobPreview.js";
 import { COLORS } from "../lib/constants.js";
-import { cycleStatus, formatStatus } from "../lib/format.js";
+import { formatStatus } from "../lib/format.js";
 import type { Job } from "@job-seeker/core";
 
 export interface JobListTabHandle {
   getSelectedJob: () => Job | null;
   openUrl: () => void;
   excludeCompany: () => Promise<void>;
-  cycleStatus: (direction: 1 | -1) => Promise<void>;
   moveDown: () => void;
   moveUp: () => void;
   pageDown: (pageSize: number) => void;
@@ -34,7 +33,10 @@ export const JobListTab = forwardRef<JobListTabHandle, JobListTabProps>(
       useCallback(() => core.jobs.listPassedFilter(), [core]),
     );
     const [selectedIndex, setSelectedIndex] = useState(0);
+    const [appliedIds, setAppliedIds] = useState<Set<number>>(new Set());
+    const [selectedStatus, setSelectedStatus] = useState<string | null>(null);
 
+    // Compute filtered jobs BEFORE any hooks reference selectedJob
     const filteredJobs = searchQuery
       ? jobs.filter((j) => {
           const q = searchQuery.toLowerCase();
@@ -55,6 +57,36 @@ export const JobListTab = forwardRef<JobListTabHandle, JobListTabProps>(
       : jobs;
 
     const selectedJob = filteredJobs[selectedIndex] || null;
+
+    // Fetch applied job IDs for display
+    useEffect(() => {
+      const fetchApplied = async () => {
+        try {
+          const appliedJobs = await core.jobApplications.listAppliedJobs();
+          setAppliedIds(new Set(appliedJobs.map((j) => j.id!)));
+        } catch {
+          // silently fail
+        }
+      };
+      fetchApplied();
+    }, [jobs, core]);
+
+    // Fetch status for selected job preview
+    useEffect(() => {
+      const fetchStatus = async () => {
+        if (!selectedJob) {
+          setSelectedStatus(null);
+          return;
+        }
+        try {
+          const status = await core.jobApplications.getCurrentStatus(selectedJob.id!);
+          setSelectedStatus(status);
+        } catch {
+          setSelectedStatus(null);
+        }
+      };
+      fetchStatus();
+    }, [selectedJob?.id, core]);
 
     const clampIndex = useCallback(
       (idx: number) =>
@@ -83,20 +115,6 @@ export const JobListTab = forwardRef<JobListTabHandle, JobListTabProps>(
           onNotification(`Excluded ${selectedJob.company_name}`);
           await refresh();
           setSelectedIndex((i) => clampIndex(i));
-        } catch (err) {
-          onNotification(`Failed: ${err}`);
-        }
-      },
-      cycleStatus: async (direction: 1 | -1) => {
-        if (!selectedJob) return;
-        const current = (selectedJob as any).application_status || null;
-        const next = cycleStatus(current, direction);
-        try {
-          await core.jobs.updateStatus(selectedJob.id, next);
-          onNotification(
-            `Status: ${formatStatus(current)} → ${formatStatus(next)}`,
-          );
-          await refresh();
         } catch (err) {
           onNotification(`Failed: ${err}`);
         }
@@ -139,6 +157,7 @@ export const JobListTab = forwardRef<JobListTabHandle, JobListTabProps>(
           jobs={filteredJobs}
           selectedIndex={selectedIndex}
           onSelect={setSelectedIndex}
+          isApplied={(job) => appliedIds.has(job.id!)}
         />
       </box>
     );
@@ -146,7 +165,7 @@ export const JobListTab = forwardRef<JobListTabHandle, JobListTabProps>(
     return (
       <box flexDirection="row" flexGrow={1}>
         {listSide}
-        {showPreview && <JobPreview job={selectedJob} />}
+        {showPreview && <JobPreview job={selectedJob} status={selectedStatus} />}
       </box>
     );
   },
