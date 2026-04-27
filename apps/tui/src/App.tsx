@@ -277,6 +277,15 @@ export function App() {
       return;
     }
 
+    if (key.name === "s" && activeTab === "urls") {
+      if (key.shift) {
+        searchUrlRef.current?.scrapeAll();
+      } else {
+        searchUrlRef.current?.scrapeSelected();
+      }
+      return;
+    }
+
     if (key.name === "return" || key.name === "enter") {
       handleOpenUrl();
       return;

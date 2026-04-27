@@ -9,7 +9,6 @@ import {
   deleteUrl,
   scrape,
   listJobs,
-  list,
   applyJob,
   unapplyJob,
   copyJobDescription,
@@ -26,11 +25,6 @@ const helpText = `
     delete-url <ids>   Delete one or more URLs
     scrape [id]        Scrape all enabled URLs or specific URL
     list-jobs          List all jobs (simple table)
-    list [alias]       List jobs via fzf with saved queries or direct SQL
-
-  List Options
-    --query, -q        Saved query alias (e.g. recent, remote, newest)
-    --sql, -s          Direct SQL query (full SELECT statement)
 
   Other Options
     --title, -t        Title for the search URL (add-url only)
@@ -40,9 +34,6 @@ const helpText = `
 
   Examples
     $ job-seeker add-url https://seek.com.au/jobs --title "Software Jobs"
-    $ job-seeker list                     # fzf select from saved queries
-    $ job-seeker list -q remote           # run saved query
-    $ job-seeker list -s "SELECT * FROM jobs WHERE is_filtered = 0 ORDER BY posted_at DESC LIMIT 20"
     $ job-seeker list-jobs                # simple table output
     $ job-seeker scrape --verbose
     $ job-seeker scrape 1
@@ -58,14 +49,6 @@ const cli = meow(helpText, {
     verbose: {
       type: "boolean",
       shortFlag: "v",
-    },
-    query: {
-      type: "string",
-      shortFlag: "q",
-    },
-    sql: {
-      type: "string",
-      shortFlag: "s",
     },
     help: {
       type: "boolean",
@@ -142,15 +125,6 @@ async function main() {
     case "list-jobs":
       await listJobs(core);
       break;
-
-    case "list": {
-      const aliasArg = args[0];
-      await list(core, {
-        alias: cli.flags.query || aliasArg,
-        sql: cli.flags.sql,
-      });
-      break;
-    }
 
     case "apply": {
       const id = parseInt(args[0] || "", 10);

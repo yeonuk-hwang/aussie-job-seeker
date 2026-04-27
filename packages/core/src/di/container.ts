@@ -99,5 +99,6 @@ export function createCore(
     jobService,
     excludedCompanyService,
     scraperService,
+    databasePath: config.databasePath,
   });
 }

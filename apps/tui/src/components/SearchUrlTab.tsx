@@ -8,6 +8,8 @@ import { AddSearchUrlModal } from "./AddSearchUrlModal.js";
 export interface SearchUrlTabHandle {
   toggle: () => Promise<void>;
   deleteUrl: () => Promise<void>;
+  scrapeSelected: () => Promise<void>;
+  scrapeAll: () => Promise<void>;
   showAddModal: () => void;
   moveDown: () => void;
   moveUp: () => void;
@@ -77,6 +79,34 @@ export const SearchUrlTab = forwardRef<SearchUrlTabHandle, SearchUrlTabProps>(
           setSelectedIndex((i) => clampIndex(i));
         } catch (err) {
           onNotification(`Failed: ${err}`);
+        }
+      },
+      scrapeSelected: async () => {
+        const url = urls[selectedIndex];
+        if (!url) return;
+        onNotification(`Scraping URL ${url.id}...`);
+        try {
+          const result = await core.scraping.scrape(url.id);
+          onNotification(
+            `Scraped ${url.id}: ${result.savedCount}/${result.newJobsCount} saved`,
+          );
+          await refresh();
+        } catch (err) {
+          onNotification(`Scrape failed: ${err}`);
+        }
+      },
+      scrapeAll: async () => {
+        onNotification("Scraping all enabled URLs...");
+        try {
+          const results = await core.scraping.scrapeAllEnabled();
+          const totalSaved = results.reduce((s, r) => s + r.savedCount, 0);
+          const totalNew = results.reduce((s, r) => s + r.newJobsCount, 0);
+          onNotification(
+            `Scraped ${results.length} URLs: ${totalSaved}/${totalNew} saved`,
+          );
+          await refresh();
+        } catch (err) {
+          onNotification(`Scrape failed: ${err}`);
         }
       },
       showAddModal: () => setShowAddModal(true),
@@ -179,7 +209,7 @@ export const SearchUrlTab = forwardRef<SearchUrlTabHandle, SearchUrlTabProps>(
         </box>
 
         <box height={1} paddingX={1}>
-          <text fg={COLORS.muted}>e: toggle  n: add  d: delete</text>
+          <text fg={COLORS.muted}>e: toggle  n: add  d: delete  s: scrape  S: scrape all</text>
         </box>
 
         {showAddModal && (

@@ -112,6 +112,8 @@ export class ScrapingFacade {
   }
 }
 
+import { Database } from "bun:sqlite";
+
 // ---------------------------------------------------------------------------
 // Core
 // ---------------------------------------------------------------------------
@@ -121,6 +123,7 @@ export interface CoreDependencies {
   jobService: JobService;
   excludedCompanyService: ExcludedCompanyService;
   scraperService: ScraperService;
+  databasePath: string;
 }
 
 export class JobSeekerCore {
@@ -128,15 +131,28 @@ export class JobSeekerCore {
   jobs: JobFacade;
   excludedCompanies: ExcludedCompanyFacade;
   scraping: ScrapingFacade;
+  private databasePath: string;
 
   constructor(deps: CoreDependencies) {
     this.urls = new SearchUrlFacade(deps.searchUrlService);
     this.jobs = new JobFacade(deps.jobService);
     this.excludedCompanies = new ExcludedCompanyFacade(deps.excludedCompanyService);
     this.scraping = new ScrapingFacade(deps.scraperService);
+    this.databasePath = deps.databasePath;
   }
 
   async close(): Promise<void> {
     await this.scraping.close();
+  }
+
+  // Raw SQL query for advanced usage (CLI list command, etc.)
+  async listJobsByQuery(sql: string): Promise<Job[]> {
+    const sqlite = new Database(this.databasePath);
+    try {
+      const rows = sqlite.query(sql).all() as Job[];
+      return rows;
+    } finally {
+      sqlite.close();
+    }
   }
 }
