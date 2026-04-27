@@ -105,6 +105,14 @@ export const jobSearchUrls = sqliteTable(
   }),
 );
 
+export const excludedCompanies = sqliteTable("excluded_companies", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  company_name: text("company_name").notNull().unique(),
+  excluded_at: integer("excluded_at", { mode: "timestamp" }).$defaultFn(
+    () => new Date(),
+  ),
+});
+
 // Export types
 export type Job = typeof jobs.$inferSelect;
 export type NewJob = typeof jobs.$inferInsert;
@@ -112,6 +120,8 @@ export type SearchUrl = typeof searchUrls.$inferSelect;
 export type NewSearchUrl = typeof searchUrls.$inferInsert;
 export type JobSearchUrl = typeof jobSearchUrls.$inferSelect;
 export type NewJobSearchUrl = typeof jobSearchUrls.$inferInsert;
+export type ExcludedCompany = typeof excludedCompanies.$inferSelect;
+export type NewExcludedCompany = typeof excludedCompanies.$inferInsert;
 // Work type enum
 export type WorkType = "FULL_TIME" | "PART_TIME" | "CONTRACT" | "CASUAL";
 

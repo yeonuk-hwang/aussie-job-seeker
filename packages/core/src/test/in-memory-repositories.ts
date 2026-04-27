@@ -135,6 +135,33 @@ export class InMemoryJobRepository implements JobRepository {
     return this.jobs;
   }
 
+  async getFilteredJobs(excludedCompanyNames: string[]): Promise<Job[]> {
+    const excludedSet = new Set(
+      excludedCompanyNames.map((n) => n.toLowerCase().trim()),
+    );
+    return this.jobs
+      .filter((j) => !j.is_filtered)
+      .filter((j) => {
+        if (!j.company_name) return true;
+        return !excludedSet.has(j.company_name.toLowerCase().trim());
+      })
+      .sort((a, b) => {
+        const aTime = a.analyzed_at ? new Date(a.analyzed_at).getTime() : 0;
+        const bTime = b.analyzed_at ? new Date(b.analyzed_at).getTime() : 0;
+        return bTime - aTime;
+      });
+  }
+
+  async getAppliedJobs(): Promise<Job[]> {
+    return this.jobs
+      .filter((j) => j.applied_at != null)
+      .sort((a, b) => {
+        const aTime = a.analyzed_at ? new Date(a.analyzed_at).getTime() : 0;
+        const bTime = b.analyzed_at ? new Date(b.analyzed_at).getTime() : 0;
+        return bTime - aTime;
+      });
+  }
+
   async getCompletedPostingIdsByPlatform(
     platform: "seek" | "linkedin",
   ): Promise<Set<string>> {

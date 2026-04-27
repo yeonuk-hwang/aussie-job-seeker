@@ -38,7 +38,13 @@ export interface JobRepository {
   
   // Get all jobs
   getAllJobs(): Promise<Job[]>;
-  
+
+  // Get jobs that passed the filter (is_filtered = false) and are not from excluded companies
+  getFilteredJobs(excludedCompanyNames: string[]): Promise<Job[]>;
+
+  // Get applied jobs (applied_at is not null)
+  getAppliedJobs(): Promise<Job[]>;
+
   // Get completed job posting IDs by platform
   getCompletedPostingIdsByPlatform(platform: "seek" | "linkedin"): Promise<Set<string>>;
 }
@@ -77,6 +83,7 @@ export class SQLiteJobRepository implements JobRepository {
         filter_category: job.filter_category,
         filter_explanation: job.filter_explanation,
         analyzed_at: job.analyzed_at,
+        applied_at: job.applied_at,
       })
       .returning();
 
@@ -187,6 +194,35 @@ export class SQLiteJobRepository implements JobRepository {
 
   async getAllJobs(): Promise<Job[]> {
     return await this.db.select().from(jobs);
+  }
+
+  async getFilteredJobs(excludedCompanyNames: string[]): Promise<Job[]> {
+    const all = await this.db.select().from(jobs);
+    const excludedSet = new Set(
+      excludedCompanyNames.map((n) => n.toLowerCase().trim()),
+    );
+    return all
+      .filter((j) => !j.is_filtered)
+      .filter((j) => {
+        if (!j.company_name) return true;
+        return !excludedSet.has(j.company_name.toLowerCase().trim());
+      })
+      .sort((a, b) => {
+        const aTime = a.analyzed_at ? new Date(a.analyzed_at).getTime() : 0;
+        const bTime = b.analyzed_at ? new Date(b.analyzed_at).getTime() : 0;
+        return bTime - aTime;
+      });
+  }
+
+  async getAppliedJobs(): Promise<Job[]> {
+    const all = await this.db.select().from(jobs);
+    return all
+      .filter((j) => j.applied_at != null)
+      .sort((a, b) => {
+        const aTime = a.analyzed_at ? new Date(a.analyzed_at).getTime() : 0;
+        const bTime = b.analyzed_at ? new Date(b.analyzed_at).getTime() : 0;
+        return bTime - aTime;
+      });
   }
 
   async getCompletedPostingIdsByPlatform(
