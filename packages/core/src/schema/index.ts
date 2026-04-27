@@ -52,21 +52,6 @@ export const jobs = sqliteTable(
     }),
     filter_explanation: text("filter_explanation"),
 
-    // Application tracking
-    applied_at: integer("applied_at", { mode: "timestamp" }),
-    application_status: text("application_status", {
-      enum: [
-        "APPLIED",
-        "PHONE_SCREEN",
-        "INTERVIEW_SCHEDULED",
-        "INTERVIEW_DONE",
-        "OFFER",
-        "REJECTED",
-        "WITHDRAWN",
-        "GHOSTED",
-      ],
-    }),
-
     // Analysis metadata
     analyzed_at: integer("analyzed_at", { mode: "timestamp" }),
     created_at: integer("created_at", { mode: "timestamp" }).$defaultFn(
@@ -125,6 +110,28 @@ export const excludedCompanies = sqliteTable("excluded_companies", {
   ),
 });
 
+export const applicationStatuses = sqliteTable("application_statuses", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  name: text("name").notNull().unique(),
+  display_name: text("display_name").notNull(),
+  color: text("color"),
+  created_at: integer("created_at", { mode: "timestamp" }).$defaultFn(
+    () => new Date(),
+  ),
+});
+
+export const jobApplications = sqliteTable("job_applications", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  job_id: integer("job_id")
+    .notNull()
+    .references(() => jobs.id),
+  status: text("status").notNull(),
+  notes: text("notes"),
+  changed_at: integer("changed_at", { mode: "timestamp" }).$defaultFn(
+    () => new Date(),
+  ),
+});
+
 // Export types
 export type Job = typeof jobs.$inferSelect;
 export type NewJob = typeof jobs.$inferInsert;
@@ -134,6 +141,11 @@ export type JobSearchUrl = typeof jobSearchUrls.$inferSelect;
 export type NewJobSearchUrl = typeof jobSearchUrls.$inferInsert;
 export type ExcludedCompany = typeof excludedCompanies.$inferSelect;
 export type NewExcludedCompany = typeof excludedCompanies.$inferInsert;
+export type ApplicationStatus = typeof applicationStatuses.$inferSelect;
+export type NewApplicationStatus = typeof applicationStatuses.$inferInsert;
+export type JobApplication = typeof jobApplications.$inferSelect;
+export type NewJobApplication = typeof jobApplications.$inferInsert;
+
 // Work type enum
 export type WorkType = "FULL_TIME" | "PART_TIME" | "CONTRACT" | "CASUAL";
 

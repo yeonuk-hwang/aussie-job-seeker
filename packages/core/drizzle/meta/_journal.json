@@ -36,6 +36,20 @@
       "when": 1777264046883,
       "tag": "0004_careful_dreadnoughts",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1777267229428,
+      "tag": "0005_swift_warpath",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1777271506054,
+      "tag": "0006_outgoing_landau",
+      "breakpoints": true
     }
   ]
 }
