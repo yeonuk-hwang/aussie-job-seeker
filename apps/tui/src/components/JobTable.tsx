@@ -1,7 +1,7 @@
 import { useState, useLayoutEffect } from "react";
 import { useTerminalDimensions } from "@opentui/react";
 import type { Job } from "@job-seeker/core";
-import { formatJobLine } from "../lib/format.js";
+import { formatJobLine, formatJobHeader, formatAppliedJobLine, formatAppliedJobHeader } from "../lib/format.js";
 import { COLORS } from "../lib/constants.js";
 
 interface JobTableProps {
@@ -9,37 +9,27 @@ interface JobTableProps {
   selectedIndex: number;
   onSelect: (index: number) => void;
   emptyMessage?: string;
+  variant?: "default" | "applied";
 }
-
-const COLUMN_HEADER =
-  "    Platform │ Company              │ Position                            │ City           │ Work Type  │ Work Model    │ Posted │ Analyzed";
-
-// Keep the selection this many rows away from the screen edge (vim scrolloff)
-const SCROLLOFF = 3;
 
 export function JobTable({
   jobs,
   selectedIndex,
   onSelect,
   emptyMessage = "No jobs found.",
+  variant = "default",
 }: JobTableProps) {
   const { height } = useTerminalDimensions();
-  // Reserve rows: col header(1) + top/bottom padding(2) = 3
   const visibleCount = Math.max(5, height - 3);
   const [scrollOffset, setScrollOffset] = useState(0);
 
-  // Sync scrollOffset so selectedIndex is always visible — useLayoutEffect
-  // prevents any visual flicker where the selection is briefly off-screen.
   useLayoutEffect(() => {
     setScrollOffset((currentOffset) => {
-      if (selectedIndex < currentOffset + SCROLLOFF) {
-        return Math.max(0, selectedIndex - SCROLLOFF);
+      if (selectedIndex < currentOffset) {
+        return selectedIndex;
       }
-      if (selectedIndex >= currentOffset + visibleCount - SCROLLOFF) {
-        return Math.max(
-          0,
-          selectedIndex - visibleCount + SCROLLOFF + 1,
-        );
+      if (selectedIndex >= currentOffset + visibleCount) {
+        return Math.max(0, selectedIndex - visibleCount + 1);
       }
       return currentOffset;
     });
@@ -56,7 +46,6 @@ export function JobTable({
   const visibleJobs = jobs.slice(scrollOffset, scrollOffset + visibleCount);
   const showScrollbar = jobs.length > visibleCount;
 
-  // Build simple scrollbar
   const scrollbarChars: string[] = [];
   if (showScrollbar) {
     const ratio = visibleCount / jobs.length;
@@ -64,30 +53,26 @@ export function JobTable({
     const maxScrollOffset = jobs.length - visibleCount;
     const scrollRatio = maxScrollOffset > 0 ? scrollOffset / maxScrollOffset : 0;
     const thumbStart = Math.floor(scrollRatio * (visibleCount - thumbSize));
-
     for (let i = 0; i < visibleCount; i++) {
-      if (i >= thumbStart && i < thumbStart + thumbSize) {
-        scrollbarChars.push("█");
-      } else {
-        scrollbarChars.push("░");
-      }
+      scrollbarChars.push(i >= thumbStart && i < thumbStart + thumbSize ? "█" : "░");
     }
   }
 
+  const headerText = variant === "applied" ? formatAppliedJobHeader() : formatJobHeader();
+  const formatLine = variant === "applied" ? formatAppliedJobLine : formatJobLine;
+
   return (
     <box flexDirection="column" flexGrow={1}>
-      {/* Column Header */}
       <box height={1} paddingX={1} backgroundColor={COLORS.bgHighlight}>
-        <text fg={COLORS.muted}>{COLUMN_HEADER}</text>
+        <text fg={COLORS.muted}>{headerText}</text>
       </box>
 
-      {/* List + Scrollbar */}
       <box flexDirection="row" flexGrow={1}>
         <box flexGrow={1} flexDirection="column">
           {visibleJobs.map((job, i) => {
             const actualIndex = scrollOffset + i;
             const isSelected = actualIndex === selectedIndex;
-            const line = formatJobLine(job);
+            const line = formatLine(job);
             return (
               <box
                 key={job.id}
@@ -113,15 +98,9 @@ export function JobTable({
         </box>
 
         {showScrollbar && (
-          <box
-            width={1}
-            flexDirection="column"
-            backgroundColor={COLORS.bgHighlight}
-          >
+          <box width={1} flexDirection="column" backgroundColor={COLORS.bgHighlight}>
             {scrollbarChars.map((ch, i) => (
-              <text key={i} fg={COLORS.muted}>
-                {ch}
-              </text>
+              <text key={i} fg={COLORS.muted}>{ch}</text>
             ))}
           </box>
         )}

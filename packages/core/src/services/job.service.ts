@@ -151,4 +151,23 @@ export class JobService {
       throw error;
     }
   }
+
+  async updateStatus(id: number, status: string | null): Promise<Job | null> {
+    this.logger.info("Updating job application status", { id, status });
+
+    try {
+      const job = await this.repository.updateApplicationStatus(id, status);
+
+      if (job) {
+        this.logger.info("Job status updated", { id, status });
+      } else {
+        this.logger.warn("Job not found for status update", { id });
+      }
+
+      return job;
+    } catch (error) {
+      this.logger.error("Failed to update job status", { id, status, error });
+      throw error;
+    }
+  }
 }

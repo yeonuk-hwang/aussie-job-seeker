@@ -4,13 +4,14 @@ import { useJobList } from "../hooks/useJobList.js";
 import { JobTable } from "./JobTable.js";
 import { JobPreview } from "./JobPreview.js";
 import { COLORS } from "../lib/constants.js";
+import { cycleStatus, formatStatus } from "../lib/format.js";
 import type { Job } from "@job-seeker/core";
 
 export interface JobListTabHandle {
   getSelectedJob: () => Job | null;
   openUrl: () => void;
   excludeCompany: () => Promise<void>;
-  markApplied: () => Promise<void>;
+  cycleStatus: (direction: 1 | -1) => Promise<void>;
   moveDown: () => void;
   moveUp: () => void;
   pageDown: (pageSize: number) => void;
@@ -86,11 +87,15 @@ export const JobListTab = forwardRef<JobListTabHandle, JobListTabProps>(
           onNotification(`Failed: ${err}`);
         }
       },
-      markApplied: async () => {
+      cycleStatus: async (direction: 1 | -1) => {
         if (!selectedJob) return;
+        const current = (selectedJob as any).application_status || null;
+        const next = cycleStatus(current, direction);
         try {
-          await core.jobs.markAsApplied(selectedJob.id);
-          onNotification("Marked as applied");
+          await core.jobs.updateStatus(selectedJob.id, next);
+          onNotification(
+            `Status: ${formatStatus(current)} → ${formatStatus(next)}`,
+          );
           await refresh();
         } catch (err) {
           onNotification(`Failed: ${err}`);

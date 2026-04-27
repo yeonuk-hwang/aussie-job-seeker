@@ -123,9 +123,11 @@ export function App() {
     }
   }, [activeTab]);
 
-  const handleMarkApplied = useCallback(() => {
+  const handleCycleStatus = useCallback((direction: 1 | -1) => {
     if (activeTab === "jobs") {
-      jobListRef.current?.markApplied();
+      jobListRef.current?.cycleStatus(direction);
+    } else if (activeTab === "applied") {
+      appliedRef.current?.cycleStatus(direction);
     }
   }, [activeTab]);
 
@@ -297,7 +299,11 @@ export function App() {
     }
 
     if (key.name === "a" && (activeTab === "jobs" || activeTab === "applied")) {
-      handleMarkApplied();
+      if (key.shift) {
+        handleCycleStatus(-1);
+      } else {
+        handleCycleStatus(1);
+      }
       return;
     }
 
@@ -318,10 +324,10 @@ export function App() {
 
   const statusMessage =
     activeTab === "jobs"
-      ? "j/k:nav /:search Space:preview Enter:url x:exclude e:excluded a:apply ?:help q:quit"
+      ? "j/k:nav /:search Space:preview Enter:url x:exclude e:excluded a:status ?:help q:quit"
       : activeTab === "urls"
-        ? "j/k:nav e:toggle n:add d:delete ?:help q:quit"
-        : "j/k:nav /:search Enter:url a:unapply ?:help q:quit";
+        ? "j/k:nav e:toggle n:add d:delete s:scrape ?:help q:quit"
+        : "j/k:nav /:search Enter:url a:status ?:help q:quit";
 
   return (
     <CoreContext.Provider value={core}>

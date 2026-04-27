@@ -1,22 +1,81 @@
 import type { Job } from "@job-seeker/core";
 
+// Column widths shared between header and data rows
+const COLS = {
+  applied: 4,   // "[ ] " or "[✓] "
+  platform: 8,
+  company: 20,
+  position: 32,
+  city: 14,
+  workType: 12,
+  workModel: 14,
+  posted: 6,
+  analyzed: 8,
+} as const;
+
+const SEP = " │ ";
+
+export function formatJobHeader(): string {
+  const applied = "".padEnd(COLS.applied);
+  const platform = "Platform".padEnd(COLS.platform);
+  const company = "Company".padEnd(COLS.company);
+  const position = "Position".padEnd(COLS.position);
+  const city = "City".padEnd(COLS.city);
+  const workType = "Work Type".padEnd(COLS.workType);
+  const workModel = "Work Model".padEnd(COLS.workModel);
+  const posted = "Posted".padEnd(COLS.posted);
+  const analyzed = "Analyzed".padEnd(COLS.analyzed);
+  return [
+    applied, platform, company, position, city,
+    workType, workModel, posted, analyzed,
+  ].join(SEP);
+}
+
 export function formatJobLine(job: Job): string {
-  const applied = job.applied_at ? "[✓]" : "[ ]";
-  const platform = (job.platform || "N/A").padEnd(8);
-  const company = truncate(job.company_name || "Unknown", 18).padEnd(20);
-  const position = truncate(job.position || "N/A", 30).padEnd(32);
-  const city = truncate(job.location_city || "N/A", 12).padEnd(14);
-  const workType = truncate(fmtWorkType(job.work_type), 10).padEnd(12);
-  const workModel = truncate(fmtWorkModel(job.work_model), 12).padEnd(14);
-  const posted = fmtDate(job.posted_at).padEnd(6);
-  const analyzed = fmtDate(job.analyzed_at ? String(job.analyzed_at) : null);
-  return `${applied} ${platform} │ ${company} │ ${position} │ ${city} │ ${workType} │ ${workModel} │ ${posted} │ ${analyzed}`;
+  const applied = job.applied_at ? "[✓] " : "[ ] ";
+  const platform = (job.platform || "N/A").padEnd(COLS.platform);
+  const company = truncate(job.company_name || "Unknown", COLS.company - 2).padEnd(COLS.company);
+  const position = truncate(job.position || "N/A", COLS.position - 2).padEnd(COLS.position);
+  const city = truncate(job.location_city || "N/A", COLS.city - 2).padEnd(COLS.city);
+  const workType = truncate(fmtWorkType(job.work_type), COLS.workType - 2).padEnd(COLS.workType);
+  const workModel = truncate(fmtWorkModel(job.work_model), COLS.workModel - 2).padEnd(COLS.workModel);
+  const posted = fmtDate(job.posted_at).padEnd(COLS.posted);
+  const analyzed = fmtDate(job.analyzed_at ? String(job.analyzed_at) : null).padEnd(COLS.analyzed);
+  return [
+    applied, platform, company, position, city,
+    workType, workModel, posted, analyzed,
+  ].join(SEP);
+}
+
+export function formatAppliedJobHeader(): string {
+  const applied = "Applied".padEnd(COLS.applied + COLS.platform + 3); // combined with platform
+  const company = "Company".padEnd(COLS.company);
+  const position = "Position".padEnd(COLS.position);
+  const city = "City".padEnd(COLS.city);
+  const status = "Status".padEnd(14);
+  const posted = "Posted".padEnd(COLS.posted);
+  return [
+    applied, company, position, city, status, posted,
+  ].join(SEP);
+}
+
+export function formatAppliedJobLine(job: Job): string {
+  const applied = fmtDate(job.applied_at ? String(job.applied_at) : null).padEnd(COLS.applied + COLS.platform + 3);
+  const company = truncate(job.company_name || "Unknown", COLS.company - 2).padEnd(COLS.company);
+  const position = truncate(job.position || "N/A", COLS.position - 2).padEnd(COLS.position);
+  const city = truncate(job.location_city || "N/A", COLS.city - 2).padEnd(COLS.city);
+  const status = formatStatus((job as any).application_status).padEnd(14);
+  const posted = fmtDate(job.posted_at).padEnd(COLS.posted);
+  return [
+    applied, company, position, city, status, posted,
+  ].join(SEP);
 }
 
 export function formatJobPreview(job: Job): string[] {
   const lines: string[] = [];
+  const status = (job as any).application_status;
   const appliedText = job.applied_at
-    ? `[✓ APPLIED on ${new Date(job.applied_at).toLocaleDateString()}]`
+    ? `[✓ ${formatStatus(status || "APPLIED")} on ${new Date(job.applied_at).toLocaleDateString()}]`
     : "[ ] Not applied yet";
   lines.push(`${appliedText}  ${job.position || "N/A"}`);
   lines.push("");
@@ -32,6 +91,9 @@ export function formatJobPreview(job: Job): string[] {
   lines.push(
     `Analyzed: ${job.analyzed_at ? new Date(job.analyzed_at).toLocaleDateString() : "N/A"}`,
   );
+  if (status) {
+    lines.push(`Status: ${formatStatus(status)}`);
+  }
   lines.push("");
   if (job.company_summary) {
     lines.push("Company Summary:");
@@ -61,6 +123,45 @@ export function formatJobPreview(job: Job): string[] {
   lines.push(`URL: ${job.url || "N/A"}`);
   return lines;
 }
+
+// ---------------------------------------------------------------------------
+// Status helpers
+// ---------------------------------------------------------------------------
+
+export const APPLICATION_STATUSES = [
+  null,
+  "APPLIED",
+  "PHONE_SCREEN",
+  "INTERVIEW_SCHEDULED",
+  "INTERVIEW_DONE",
+  "OFFER",
+  "REJECTED",
+  "WITHDRAWN",
+  "GHOSTED",
+] as const;
+
+export type ApplicationStatus = (typeof APPLICATION_STATUSES)[number];
+
+export function formatStatus(status: string | null): string {
+  if (!status) return "Not applied";
+  return status
+    .replace(/_/g, " ")
+    .toLowerCase()
+    .replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+export function cycleStatus(current: string | null, direction: 1 | -1 = 1): string | null {
+  const idx = APPLICATION_STATUSES.indexOf(current as any);
+  if (idx === -1) return direction === 1 ? "APPLIED" : null;
+  const next = idx + direction;
+  if (next < 0) return null;
+  if (next >= APPLICATION_STATUSES.length) return APPLICATION_STATUSES[APPLICATION_STATUSES.length - 1];
+  return APPLICATION_STATUSES[next];
+}
+
+// ---------------------------------------------------------------------------
+// Private helpers
+// ---------------------------------------------------------------------------
 
 function truncate(s: string, n: number): string {
   if (!s) return "";

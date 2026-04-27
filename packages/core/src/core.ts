@@ -74,6 +74,10 @@ export class JobFacade {
   async unmarkApplied(id: number): Promise<Job | null> {
     return this.service.unmarkApplied(id);
   }
+
+  async updateStatus(id: number, status: string | null): Promise<Job | null> {
+    return this.service.updateStatus(id, status);
+  }
 }
 
 export class ExcludedCompanyFacade {

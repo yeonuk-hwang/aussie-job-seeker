@@ -54,6 +54,18 @@ export const jobs = sqliteTable(
 
     // Application tracking
     applied_at: integer("applied_at", { mode: "timestamp" }),
+    application_status: text("application_status", {
+      enum: [
+        "APPLIED",
+        "PHONE_SCREEN",
+        "INTERVIEW_SCHEDULED",
+        "INTERVIEW_DONE",
+        "OFFER",
+        "REJECTED",
+        "WITHDRAWN",
+        "GHOSTED",
+      ],
+    }),
 
     // Analysis metadata
     analyzed_at: integer("analyzed_at", { mode: "timestamp" }),

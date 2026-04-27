@@ -3,11 +3,13 @@ import { useCore } from "../context/CoreContext.js";
 import { useJobList } from "../hooks/useJobList.js";
 import { JobTable } from "./JobTable.js";
 import { COLORS } from "../lib/constants.js";
+import { cycleStatus, formatStatus } from "../lib/format.js";
 import type { Job } from "@job-seeker/core";
 
 export interface AppliedJobsTabHandle {
   getSelectedJob: () => Job | null;
   openUrl: () => void;
+  cycleStatus: (direction: 1 | -1) => Promise<void>;
   moveDown: () => void;
   moveUp: () => void;
   pageDown: (pageSize: number) => void;
@@ -24,7 +26,7 @@ interface AppliedJobsTabProps {
 export const AppliedJobsTab = forwardRef<AppliedJobsTabHandle, AppliedJobsTabProps>(
   function AppliedJobsTab({ searchQuery, onNotification }, ref) {
     const core = useCore();
-    const { jobs, loading, error } = useJobList(
+    const { jobs, loading, error, refresh } = useJobList(
       useCallback(() => core.jobs.listApplied(), [core]),
     );
     const [selectedIndex, setSelectedIndex] = useState(0);
@@ -40,6 +42,7 @@ export const AppliedJobsTab = forwardRef<AppliedJobsTabHandle, AppliedJobsTabPro
             j.work_type,
             j.work_model,
             j.tech_stack,
+            (j as any).application_status,
           ]
             .filter(Boolean)
             .join(" ")
@@ -68,6 +71,20 @@ export const AppliedJobsTab = forwardRef<AppliedJobsTabHandle, AppliedJobsTabPro
               : "xdg-open";
         spawn(cmd, [selectedJob.url], { detached: true, stdio: "ignore" }).unref();
         onNotification(`Opened ${selectedJob.position}`);
+      },
+      cycleStatus: async (direction: 1 | -1) => {
+        if (!selectedJob) return;
+        const current = (selectedJob as any).application_status || null;
+        const next = cycleStatus(current, direction);
+        try {
+          await core.jobs.updateStatus(selectedJob.id, next);
+          onNotification(
+            `Status: ${formatStatus(current)} → ${formatStatus(next)}`,
+          );
+          await refresh();
+        } catch (err) {
+          onNotification(`Failed: ${err}`);
+        }
       },
       moveDown: () => setSelectedIndex((i) => clampIndex(i + 1)),
       moveUp: () => setSelectedIndex((i) => clampIndex(i - 1)),
@@ -107,6 +124,7 @@ export const AppliedJobsTab = forwardRef<AppliedJobsTabHandle, AppliedJobsTabPro
           selectedIndex={selectedIndex}
           onSelect={setSelectedIndex}
           emptyMessage="No applied jobs found."
+          variant="applied"
         />
       </box>
     );

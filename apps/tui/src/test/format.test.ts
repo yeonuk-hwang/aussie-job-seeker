@@ -102,6 +102,6 @@ describe("formatJobPreview", () => {
   test("shows applied status", () => {
     const appliedJob = { ...baseJob, applied_at: new Date("2024-07-01") };
     const lines = formatJobPreview(appliedJob);
-    expect(lines[0]).toContain("✓ APPLIED");
+    expect(lines[0]).toContain("✓ Applied");
   });
 });

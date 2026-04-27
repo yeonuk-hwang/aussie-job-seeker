@@ -162,6 +162,21 @@ export class InMemoryJobRepository implements JobRepository {
       });
   }
 
+  async updateApplicationStatus(id: number, status: string | null): Promise<Job | null> {
+    const idx = this.jobs.findIndex((j) => j.id === id);
+    if (idx === -1) return null;
+    const job = this.jobs[idx]!;
+    const updates: any = { application_status: status };
+    if (status && !job.applied_at) {
+      updates.applied_at = new Date();
+    }
+    if (!status) {
+      updates.applied_at = null;
+    }
+    this.jobs[idx] = { ...job, ...updates, updated_at: new Date() };
+    return this.jobs[idx];
+  }
+
   async getCompletedPostingIdsByPlatform(
     platform: "seek" | "linkedin",
   ): Promise<Set<string>> {
