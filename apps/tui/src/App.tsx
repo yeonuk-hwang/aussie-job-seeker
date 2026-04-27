@@ -255,6 +255,10 @@ export function App() {
         setSearchQuery("");
         return;
       }
+      if (key.name === "space") {
+        setSearchQuery((q) => q + " ");
+        return;
+      }
       if (key.name && key.name.length === 1 && !key.ctrl && !key.meta) {
         setSearchQuery((q) => q + key.name);
         return;
@@ -400,6 +404,7 @@ export function App() {
               showPreview={showPreview}
               searchQuery={searchQuery}
               onNotification={notify}
+              onExcludeCompany={refreshExcluded}
             />
           )}
 
@@ -462,27 +467,15 @@ export function App() {
         )}
 
         {showExcluded && (
-          <box
-            position="absolute"
-            left={0}
-            top={0}
-            width="100%"
-            height="100%"
-            justifyContent="center"
-            alignItems="center"
-            backgroundColor="rgba(0,0,0,0.3)"
-            zIndex={100}
-          >
-            <ExcludedCompaniesModal
-              companies={excludedCompanies}
-              onRemove={async (id) => {
-                await core.excludedCompanies.remove(id);
-                await refreshExcluded();
-                notify("Company removed from exclusion");
-              }}
-              onClose={() => setShowExcluded(false)}
-            />
-          </box>
+          <ExcludedCompaniesModal
+            companies={excludedCompanies}
+            onRemove={async (id) => {
+              await core.excludedCompanies.remove(id);
+              await refreshExcluded();
+              notify("Company removed from exclusion");
+            }}
+            onClose={() => setShowExcluded(false)}
+          />
         )}
 
         {showStatusModal && (

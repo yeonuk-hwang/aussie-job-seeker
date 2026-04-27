@@ -143,6 +143,10 @@ export function StatusModal({ currentStatus, onSelect, onClose }: StatusModalPro
         setQuery("");
         return;
       }
+      if (key.name === "space") {
+        setQuery((q) => q + " ");
+        return;
+      }
       if (key.name && key.name.length === 1 && !key.ctrl && !key.meta) {
         setQuery((q) => q + key.name);
         return;

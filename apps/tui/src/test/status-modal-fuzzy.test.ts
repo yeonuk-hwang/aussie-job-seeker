@@ -66,6 +66,9 @@ function handleKey(
     if (key.ctrl && key.name === "u") {
       return { ...state, query: "" };
     }
+    if (key.name === "space") {
+      return { ...state, query: state.query + " " };
+    }
     if (key.name.length === 1 && !key.ctrl && !key.meta) {
       return { ...state, query: state.query + key.name };
     }
@@ -295,5 +298,39 @@ describe("StatusModal search mode toggle", () => {
       5,
     );
     expect(state.selectedIndex).toBe(0);
+  });
+
+  test("space appends to query when search is active", () => {
+    const state = handleKey(
+      { ...initialState, isSearchActive: true, query: "hello" },
+      { name: "space" },
+      5,
+    );
+    expect(state.query).toBe("hello ");
+    expect(state.isSearchActive).toBe(true);
+  });
+
+  test("space does not affect query when search is inactive", () => {
+    const state = handleKey(
+      { ...initialState, isSearchActive: false, query: "" },
+      { name: "space" },
+      5,
+    );
+    expect(state.query).toBe("");
+    expect(state.isSearchActive).toBe(false);
+  });
+
+  test("multi-word query with spaces works in search mode", () => {
+    let state = handleKey(initialState, { name: "/" });
+    state = handleKey(state, { name: "a" });
+    state = handleKey(state, { name: "p" });
+    state = handleKey(state, { name: "p" });
+    state = handleKey(state, { name: "space" });
+    state = handleKey(state, { name: "l" });
+    state = handleKey(state, { name: "i" });
+    state = handleKey(state, { name: "e" });
+    state = handleKey(state, { name: "d" });
+    expect(state.query).toBe("app lied");
+    expect(state.isSearchActive).toBe(true);
   });
 });
