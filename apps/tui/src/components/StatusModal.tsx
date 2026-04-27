@@ -1,8 +1,9 @@
-import { useState, useEffect, useCallback, useLayoutEffect } from "react";
+import { useState, useEffect, useCallback, useLayoutEffect, useMemo } from "react";
 import { useKeyboard } from "@opentui/react";
 import { useCore } from "../context/CoreContext.js";
 import { COLORS } from "../lib/constants.js";
 import type { ApplicationStatus } from "@job-seeker/core";
+import Fuse from "fuse.js";
 
 function truncate(s: string, n: number): string {
   if (!s) return "";
@@ -19,9 +20,9 @@ interface StatusModalProps {
 export function StatusModal({ currentStatus, onSelect, onClose }: StatusModalProps) {
   const core = useCore();
   const [statuses, setStatuses] = useState<ApplicationStatus[]>([]);
-  const [filtered, setFiltered] = useState<ApplicationStatus[]>([]);
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [query, setQuery] = useState("");
+  const [isSearchActive, setIsSearchActive] = useState(false);
   const [isAdding, setIsAdding] = useState(false);
   const [newName, setNewName] = useState("");
   const [loading, setLoading] = useState(true);
@@ -31,7 +32,6 @@ export function StatusModal({ currentStatus, onSelect, onClose }: StatusModalPro
       try {
         const list = await core.applicationStatuses.list();
         setStatuses(list);
-        setFiltered(list);
       } catch {
         // ignore
       } finally {
@@ -41,21 +41,23 @@ export function StatusModal({ currentStatus, onSelect, onClose }: StatusModalPro
     fetchStatuses();
   }, [core]);
 
+  const fuse = useMemo(
+    () =>
+      new Fuse(statuses, {
+        keys: ["name", "display_name"],
+        threshold: 0.4,
+      }),
+    [statuses],
+  );
+
+  const filtered = useMemo(() => {
+    if (!query) return statuses;
+    return fuse.search(query).map((r) => r.item);
+  }, [query, statuses, fuse]);
+
   useEffect(() => {
-    if (!query) {
-      setFiltered(statuses);
-      return;
-    }
-    const q = query.toLowerCase();
-    setFiltered(
-      statuses.filter(
-        (s) =>
-          s.name.toLowerCase().includes(q) ||
-          s.display_name.toLowerCase().includes(q),
-      ),
-    );
     setSelectedIndex(0);
-  }, [query, statuses]);
+  }, [query]);
 
   // Pre-select current status
   useEffect(() => {
@@ -106,6 +108,10 @@ export function StatusModal({ currentStatus, onSelect, onClose }: StatusModalPro
     }
 
     if (key.name === "escape" || (key.ctrl && key.name === "c")) {
+      if (isSearchActive) {
+        setIsSearchActive(false);
+        return;
+      }
       onClose();
       return;
     }
@@ -114,7 +120,7 @@ export function StatusModal({ currentStatus, onSelect, onClose }: StatusModalPro
       if (selectedIndex === 0) {
         onSelect(null); // Reset
       } else {
-        const status = filtered[selectedIndex - 1]; // FIX: off-by-one
+        const status = filtered[selectedIndex - 1];
         if (status) {
           onSelect(status.name);
         }
@@ -122,32 +128,51 @@ export function StatusModal({ currentStatus, onSelect, onClose }: StatusModalPro
       return;
     }
 
-    if (key.name === "n") {
-      setIsAdding(true);
-      setNewName("");
+    // Activate search mode with /
+    if (key.name === "/" && !isSearchActive) {
+      setIsSearchActive(true);
       return;
     }
 
-    if (key.name === "j" || key.name === "down") {
-      setSelectedIndex((i) => clampIndex(i + 1));
-      return;
-    }
-    if (key.name === "k" || key.name === "up") {
-      setSelectedIndex((i) => clampIndex(i - 1));
-      return;
+    if (isSearchActive) {
+      if (key.name === "backspace") {
+        setQuery((q) => q.slice(0, -1));
+        return;
+      }
+      if (key.ctrl && key.name === "u") {
+        setQuery("");
+        return;
+      }
+      if (key.name && key.name.length === 1 && !key.ctrl && !key.meta) {
+        setQuery((q) => q + key.name);
+        return;
+      }
+    } else {
+      if (key.name === "n") {
+        setIsAdding(true);
+        setNewName("");
+        return;
+      }
     }
 
-    if (key.name === "backspace") {
-      setQuery((q) => q.slice(0, -1));
-      return;
-    }
-    if (key.ctrl && key.name === "u") {
-      setQuery("");
-      return;
-    }
-    if (key.name && key.name.length === 1 && !key.ctrl && !key.meta) {
-      setQuery((q) => q + key.name);
-      return;
+    if (isSearchActive) {
+      if ((key.ctrl && key.name === "n") || key.name === "down") {
+        setSelectedIndex((i) => clampIndex(i + 1));
+        return;
+      }
+      if ((key.ctrl && key.name === "p") || key.name === "up") {
+        setSelectedIndex((i) => clampIndex(i - 1));
+        return;
+      }
+    } else {
+      if (key.name === "j" || key.name === "down") {
+        setSelectedIndex((i) => clampIndex(i + 1));
+        return;
+      }
+      if (key.name === "k" || key.name === "up") {
+        setSelectedIndex((i) => clampIndex(i - 1));
+        return;
+      }
     }
   });
 
@@ -171,7 +196,10 @@ export function StatusModal({ currentStatus, onSelect, onClose }: StatusModalPro
   }, [selectedIndex, listAreaHeight, maxScrollOffset]);
 
   // Build visible items from scrollOffset
-  const visibleItems: Array<{ type: "reset" } | { type: "status"; status: ApplicationStatus; index: number }> = [];
+  const visibleItems: Array<
+    | { type: "reset" }
+    | { type: "status"; status: ApplicationStatus; index: number }
+  > = [];
   const end = Math.min(totalItems, scrollOffset + listAreaHeight);
   for (let i = scrollOffset; i < end; i++) {
     if (i === 0) {
@@ -218,9 +246,20 @@ export function StatusModal({ currentStatus, onSelect, onClose }: StatusModalPro
         ) : (
           <>
             <box height={1} paddingX={1} marginTop={1} flexDirection="row">
-              <text fg={COLORS.warning}>/</text>
-              <text fg={COLORS.fg}>{query}</text>
-              <text fg={COLORS.muted}>  j/k:nav Enter:select n:new Esc:cancel</text>
+              {isSearchActive ? (
+                <>
+                  <text fg={COLORS.warning}>/</text>
+                  <text fg={COLORS.fg}>{query}</text>
+                  <text fg={COLORS.muted}>
+                    {" "}
+                    ^n/^p:nav Enter:select Esc:exit-search
+                  </text>
+                </>
+              ) : (
+                <text fg={COLORS.muted}>
+                  j/k:nav Enter:select n:new /:search Esc:close
+                </text>
+              )}
             </box>
 
             {loading ? (
@@ -232,7 +271,12 @@ export function StatusModal({ currentStatus, onSelect, onClose }: StatusModalPro
                 <text fg={COLORS.muted}>No matches. Press n to create.</text>
               </box>
             ) : (
-              <box flexDirection="column" flexGrow={1} paddingX={1} height={listAreaHeight}>
+              <box
+                flexDirection="column"
+                flexGrow={1}
+                paddingX={1}
+                height={listAreaHeight}
+              >
                 {visibleItems.map((item) => {
                   if (item.type === "reset") {
                     return (

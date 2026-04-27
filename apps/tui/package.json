@@ -8,10 +8,11 @@
     "test": "bun test"
   },
   "dependencies": {
-    "@job-seeker/core": "workspace:*",
     "@job-seeker/config": "workspace:*",
-    "@opentui/react": "latest",
+    "@job-seeker/core": "workspace:*",
     "@opentui/core": "latest",
+    "@opentui/react": "latest",
+    "fuse.js": "^7.3.0",
     "react": "^19"
   },
   "devDependencies": {
