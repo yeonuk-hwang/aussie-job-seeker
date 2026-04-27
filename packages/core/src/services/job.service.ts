@@ -1,23 +1,58 @@
 import type { Job } from "../schema";
 import type { JobRepository } from "../repositories";
+import type { ExcludedCompanyRepository } from "../repositories/excluded-company-repository";
 import { createLogger } from "./logger.service";
 
 export class JobService {
   private logger = createLogger("JobService");
 
-  constructor(private repository: JobRepository) {
+  constructor(
+    private repository: JobRepository,
+    private excludedCompanyRepo?: ExcludedCompanyRepository,
+  ) {
     this.logger.info("JobService initialized");
   }
 
   async list(): Promise<Job[]> {
     this.logger.debug("Listing all jobs");
-    
+
     try {
       const jobs = await this.repository.getAllJobs();
       this.logger.info("Retrieved jobs", { count: jobs.length });
       return jobs;
     } catch (error) {
       this.logger.error("Failed to list jobs", error);
+      throw error;
+    }
+  }
+
+  async listPassedFilter(): Promise<Job[]> {
+    this.logger.debug("Listing jobs that passed filter");
+
+    try {
+      const excludedNames = this.excludedCompanyRepo
+        ? (await this.excludedCompanyRepo.getAllExcludedCompanies()).map(
+            (e) => e.company_name,
+          )
+        : [];
+      const jobs = await this.repository.getFilteredJobs(excludedNames);
+      this.logger.info("Retrieved filtered jobs", { count: jobs.length });
+      return jobs;
+    } catch (error) {
+      this.logger.error("Failed to list filtered jobs", error);
+      throw error;
+    }
+  }
+
+  async listApplied(): Promise<Job[]> {
+    this.logger.debug("Listing applied jobs");
+
+    try {
+      const jobs = await this.repository.getAppliedJobs();
+      this.logger.info("Retrieved applied jobs", { count: jobs.length });
+      return jobs;
+    } catch (error) {
+      this.logger.error("Failed to list applied jobs", error);
       throw error;
     }
   }

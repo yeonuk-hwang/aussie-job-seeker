@@ -1,7 +1,8 @@
 import type { SearchUrlService } from "./services/search-url.service";
 import type { JobService } from "./services/job.service";
+import type { ExcludedCompanyService } from "./services/excluded-company.service";
 import type { ScraperService } from "./services/scraper.service";
-import type { SearchUrl, Job } from "./schema";
+import type { SearchUrl, Job, ExcludedCompany } from "./schema";
 import type { SearchUrlInput } from "./services/search-url.service";
 import type { ScrapeResult } from "./services/scraper.service";
 import { LogLevel } from "./types";
@@ -50,6 +51,14 @@ export class JobFacade {
     return this.service.list();
   }
 
+  async listPassedFilter(): Promise<Job[]> {
+    return this.service.listPassedFilter();
+  }
+
+  async listApplied(): Promise<Job[]> {
+    return this.service.listApplied();
+  }
+
   async listBySearchUrl(searchUrlId: number): Promise<Job[]> {
     return this.service.listBySearchUrl(searchUrlId);
   }
@@ -64,6 +73,26 @@ export class JobFacade {
 
   async unmarkApplied(id: number): Promise<Job | null> {
     return this.service.unmarkApplied(id);
+  }
+}
+
+export class ExcludedCompanyFacade {
+  constructor(private service: ExcludedCompanyService) {}
+
+  async add(companyName: string): Promise<ExcludedCompany> {
+    return this.service.add(companyName);
+  }
+
+  async remove(id: number): Promise<boolean> {
+    return this.service.remove(id);
+  }
+
+  async list(): Promise<ExcludedCompany[]> {
+    return this.service.list();
+  }
+
+  async isExcluded(companyName: string): Promise<boolean> {
+    return this.service.isExcluded(companyName);
   }
 }
 
@@ -90,17 +119,20 @@ export class ScrapingFacade {
 export interface CoreDependencies {
   searchUrlService: SearchUrlService;
   jobService: JobService;
+  excludedCompanyService: ExcludedCompanyService;
   scraperService: ScraperService;
 }
 
 export class JobSeekerCore {
   urls: SearchUrlFacade;
   jobs: JobFacade;
+  excludedCompanies: ExcludedCompanyFacade;
   scraping: ScrapingFacade;
 
   constructor(deps: CoreDependencies) {
     this.urls = new SearchUrlFacade(deps.searchUrlService);
     this.jobs = new JobFacade(deps.jobService);
+    this.excludedCompanies = new ExcludedCompanyFacade(deps.excludedCompanyService);
     this.scraping = new ScrapingFacade(deps.scraperService);
   }
 

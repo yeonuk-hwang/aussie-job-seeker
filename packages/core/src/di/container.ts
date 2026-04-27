@@ -5,9 +5,11 @@ import { getDatabase } from "../db";
 import {
   SQLiteSearchUrlRepository,
   SQLiteJobRepository,
+  SQLiteExcludedCompanyRepository,
 } from "../repositories";
 import { SearchUrlService } from "../services/search-url.service";
 import { JobService } from "../services/job.service";
+import { ExcludedCompanyService } from "../services/excluded-company.service";
 import { BrowserService } from "../services/browser.service";
 import { JobProcessor } from "../services/job-processor";
 import { ScraperService } from "../services/scraper.service";
@@ -47,8 +49,10 @@ export function createCore(
   overrides?: {
     searchUrlRepo?: InstanceType<typeof SQLiteSearchUrlRepository>;
     jobRepo?: InstanceType<typeof SQLiteJobRepository>;
+    excludedCompanyRepo?: InstanceType<typeof SQLiteExcludedCompanyRepository>;
     searchUrlService?: SearchUrlService;
     jobService?: JobService;
+    excludedCompanyService?: ExcludedCompanyService;
     browserService?: BrowserService;
     jobProcessor?: JobProcessor;
     scraperService?: ScraperService;
@@ -65,11 +69,15 @@ export function createCore(
     overrides?.searchUrlRepo ?? new SQLiteSearchUrlRepository(db);
   const jobRepo =
     overrides?.jobRepo ?? new SQLiteJobRepository(db);
+  const excludedCompanyRepo =
+    overrides?.excludedCompanyRepo ?? new SQLiteExcludedCompanyRepository(db);
 
   const searchUrlService =
     overrides?.searchUrlService ?? new SearchUrlService(searchUrlRepo);
+  const excludedCompanyService =
+    overrides?.excludedCompanyService ?? new ExcludedCompanyService(excludedCompanyRepo);
   const jobService =
-    overrides?.jobService ?? new JobService(jobRepo);
+    overrides?.jobService ?? new JobService(jobRepo, excludedCompanyRepo);
 
   const authSessionDir =
     config.browser?.authSessionDir || getDefaultAuthDir();
@@ -89,6 +97,7 @@ export function createCore(
   return new JobSeekerCore({
     searchUrlService,
     jobService,
+    excludedCompanyService,
     scraperService,
   });
 }

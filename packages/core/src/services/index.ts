@@ -6,3 +6,4 @@ export { JobService } from "./job.service";
 export { ScraperService } from "./scraper.service";
 export { BrowserService } from "./browser.service";
 export { JobProcessor } from "./job-processor";
+export { ExcludedCompanyService } from "./excluded-company.service";

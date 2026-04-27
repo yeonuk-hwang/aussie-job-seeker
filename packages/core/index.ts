@@ -3,6 +3,7 @@ export {
   JobSeekerCore,
   SearchUrlFacade,
   JobFacade,
+  ExcludedCompanyFacade,
   ScrapingFacade,
 } from "./src/core";
 export type { CoreConfig, CoreDependencies } from "./src/core";
@@ -14,6 +15,8 @@ export type {
   SearchUrl,
   NewJob,
   NewSearchUrl,
+  ExcludedCompany,
+  NewExcludedCompany,
   WorkType,
   WorkModel,
   FilterCategory,
@@ -36,10 +39,15 @@ export type { ScrapeResult } from "./src/services/scraper.service";
 export type { SearchUrlInput } from "./src/services/search-url.service";
 
 // Repositories (for advanced usage / testing)
-export type { JobRepository, SearchUrlRepository } from "./src/repositories";
+export type {
+  JobRepository,
+  SearchUrlRepository,
+  ExcludedCompanyRepository,
+} from "./src/repositories";
 export {
   SQLiteJobRepository,
   SQLiteSearchUrlRepository,
+  SQLiteExcludedCompanyRepository,
 } from "./src/repositories";
 
 // Scrapers
