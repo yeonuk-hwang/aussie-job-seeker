@@ -133,6 +133,28 @@ export class SearchUrlService {
     }
   }
 
+  async update(id: number, data: Partial<SearchUrlInput>): Promise<SearchUrl | null> {
+    this.logger.info("Updating search URL", { id, ...data });
+    
+    try {
+      const updateData: Partial<NewSearchUrl> = {};
+      if (data.url !== undefined) updateData.url = data.url;
+      if (data.title !== undefined) updateData.title = data.title || null;
+      if (data.platform !== undefined) updateData.platform = data.platform;
+      
+      const result = await this.repository.updateSearchUrl(id, updateData);
+      if (result) {
+        this.logger.info("Successfully updated search URL", { id });
+      } else {
+        this.logger.warn("Search URL not found for update", { id });
+      }
+      return result;
+    } catch (error) {
+      this.logger.error("Failed to update search URL", { id, error });
+      throw error;
+    }
+  }
+
   async getEnabled(): Promise<SearchUrl[]> {
     this.logger.debug("Getting enabled search URLs");
     

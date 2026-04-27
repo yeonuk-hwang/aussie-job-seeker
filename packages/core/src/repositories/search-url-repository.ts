@@ -10,6 +10,7 @@ export interface SearchUrlRepository {
   getEnabledSearchUrls(): Promise<SearchUrl[]>;
   toggleSearchUrl(id: number, enabled: boolean): Promise<SearchUrl | null>;
   getSearchUrlById(id: number): Promise<SearchUrl | null>;
+  updateSearchUrl(id: number, data: Partial<NewSearchUrl>): Promise<SearchUrl | null>;
   deleteSearchUrl(id: number): Promise<boolean>;
 }
 
@@ -74,6 +75,15 @@ export class SQLiteSearchUrlRepository implements SearchUrlRepository {
       .from(searchUrls)
       .where(eq(searchUrls.id, id));
     return result || null;
+  }
+
+  async updateSearchUrl(id: number, data: Partial<NewSearchUrl>): Promise<SearchUrl | null> {
+    const [updated] = await this.db
+      .update(searchUrls)
+      .set(data)
+      .where(eq(searchUrls.id, id))
+      .returning();
+    return updated || null;
   }
 
   async deleteSearchUrl(id: number): Promise<boolean> {

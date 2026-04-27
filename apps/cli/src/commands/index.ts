@@ -154,12 +154,8 @@ export async function listJobs(core: JobSeekerCore): Promise<void> {
 
 export async function applyJob(core: JobSeekerCore, id: number): Promise<void> {
   try {
-    const job = await core.jobs.markAsApplied(id);
-    if (job) {
-      console.log(`✓ Marked job ${id} as applied`);
-    } else {
-      console.error(`✗ Job ${id} not found`);
-    }
+    await core.jobApplications.transitionStatus(id, "APPLIED");
+    console.log(`✓ Marked job ${id} as applied`);
   } catch (error) {
     console.error(`✗ Failed to mark job ${id} as applied:`, error);
     process.exit(1);
@@ -168,12 +164,8 @@ export async function applyJob(core: JobSeekerCore, id: number): Promise<void> {
 
 export async function unapplyJob(core: JobSeekerCore, id: number): Promise<void> {
   try {
-    const job = await core.jobs.unmarkApplied(id);
-    if (job) {
-      console.log(`✓ Unmarked job ${id} as applied`);
-    } else {
-      console.error(`✗ Job ${id} not found`);
-    }
+    await core.jobApplications.transitionStatus(id, null);
+    console.log(`✓ Unmarked job ${id} as applied`);
   } catch (error) {
     console.error(`✗ Failed to unmark job ${id} as applied:`, error);
     process.exit(1);

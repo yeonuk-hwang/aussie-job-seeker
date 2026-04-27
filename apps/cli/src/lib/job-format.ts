@@ -1,7 +1,6 @@
 import type { Job } from "@job-seeker/core";
 
 export function formatJobLine(job: Job): string {
-  const applied = job.applied_at ? "[✓] " : "[ ] ";
   const platform = (job.platform || "N/A").padEnd(8);
   const company = truncate(job.company_name || "Unknown", 18).padEnd(20);
   const position = truncate(job.position || "N/A", 30).padEnd(32);
@@ -11,12 +10,12 @@ export function formatJobLine(job: Job): string {
   const posted = formatPostedDate(job.posted_at).padEnd(6);
   const analyzed = job.analyzed_at ? new Date(job.analyzed_at).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "N/A";
 
-  return `${applied}${platform} │ ${company} │ ${position} │ ${city} │ ${workType} │ ${workModel} │ ${posted} │ ${analyzed}`;
+  return `${platform} │ ${company} │ ${position} │ ${city} │ ${workType} │ ${workModel} │ ${posted} │ ${analyzed}`;
 }
 
-export function formatJobPreview(job: Job): string {
+export function formatJobPreview(job: Job, status?: string | null): string {
   const lines: string[] = [];
-  const appliedText = job.applied_at ? `[✓ APPLIED on ${new Date(job.applied_at).toLocaleDateString()}]` : "[ ] Not applied yet";
+  const appliedText = status ? `[✓ ${status.replace(/_/g, " ")} on ${new Date().toLocaleDateString()}]` : "[ ] Not applied yet";
   lines.push(`${appliedText} ${job.position || "N/A"}`);
   lines.push("");
   lines.push(`Company: ${job.company_name || "N/A"}`);

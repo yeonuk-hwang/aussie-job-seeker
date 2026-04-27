@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 import meow from "meow";
 import { loadConfig } from "@job-seeker/config";
-import { createCore, LogLevel, listQueryAliases } from "@job-seeker/core";
+import { createCore, LogLevel } from "@job-seeker/core";
 import {
   addUrl,
   listUrls,
