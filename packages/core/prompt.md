@@ -30,7 +30,7 @@ Define and export a Zod schema named `JobAnalysisSchema` with the exact structur
    - `"CITIZENSHIP_OR_PR"`: Strictly requires Australian Citizenship or PR.
    - `"REQUIRES_WORKING_RIGHTS"`: Requires existing working rights/visa, or explicitly states no sponsorship available.
    - `"SECURITY_CLEARANCE"`: Requires an Australian Security Clearance.
-   - `"LOCATION_MODEL"`: Located outside Adelaide AND is not Fully Remote.
+    - `"LOCATION_MODEL"`: Located outside Adelaide, Sydney, and Melbourne AND is not Fully Remote.
      If `isFiltered` is false, return `null`.
 10. `filterExplanation` (string | null): Detailed explanation quoting the JD on why it was filtered. If false, `null`.
 
@@ -49,7 +49,7 @@ You must evaluate the job description with extreme strictness. Set 'isFiltered' 
 1. CITIZENSHIP_OR_PR: The job explicitly states that the applicant MUST be an "Australian Citizen" or hold "Permanent Residency (PR)".
 2. REQUIRES_WORKING_RIGHTS: The job states the candidate must have "Existing Australian Working Rights", "Valid Working Visa", or explicitly mentions "No sponsorship available" / "Only candidates with full working rights will be considered". (Note: Since the candidate needs sponsorship, any job that does not consider unsponsored candidates falls here).
 3. SECURITY_CLEARANCE: The job mentions requiring a Security Clearance (e.g., NV1, NV2, Baseline, TSPV, AGSVA).
-4. LOCATION_MODEL: The job is located outside of Adelaide (e.g., Sydney, Melbourne, Brisbane) AND requires the candidate to be "On-Site" or "Hybrid". Only allow interstate jobs if they are strictly "Fully Remote".
+4. LOCATION_MODEL: The job is located outside of Adelaide, Sydney, and Melbourne (e.g., Brisbane, Perth, Canberra) AND requires the candidate to be "On-Site" or "Hybrid". Jobs in Adelaide, Sydney, or Melbourne are allowed for any work model. Only allow jobs outside these three cities if they are strictly "Fully Remote".
 
 EXTRACTION GUIDELINES:
 - Be concise but highly informative in your summaries.
