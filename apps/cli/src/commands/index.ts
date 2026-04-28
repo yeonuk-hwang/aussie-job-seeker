@@ -1,4 +1,4 @@
-import type { JobSeekerCore, Job } from "@job-seeker/core";
+import type { JobSeekerCore, Job } from "@aussie-job-seeker/core";
 import Table from "cli-table3";
 import { spawn } from "child_process";
 import { writeFileSync, mkdtempSync, rmSync } from "fs";

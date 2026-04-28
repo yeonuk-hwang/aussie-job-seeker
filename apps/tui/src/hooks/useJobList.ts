@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
-import type { Job } from "@job-seeker/core";
+import type { Job } from "@aussie-job-seeker/core";
 
 export interface JobListState {
   jobs: Job[];

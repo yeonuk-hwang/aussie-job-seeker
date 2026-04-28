@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
-import type { SearchUrl } from "@job-seeker/core";
+import type { SearchUrl } from "@aussie-job-seeker/core";
 
 export interface SearchUrlState {
   urls: SearchUrl[];

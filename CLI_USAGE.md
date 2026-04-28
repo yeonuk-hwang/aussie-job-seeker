@@ -66,7 +66,7 @@ js scrape
 
 ```bash
 # After the package is published to npm
-bun install -g @job-seeker/cli
+bun install -g @aussie-job-seeker/cli
 
 # Then use anywhere
 job-seeker list-urls

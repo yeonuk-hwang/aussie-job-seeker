@@ -1,6 +1,6 @@
 import { useState, useLayoutEffect } from "react";
 import { useTerminalDimensions } from "@opentui/react";
-import type { Job } from "@job-seeker/core";
+import type { Job } from "@aussie-job-seeker/core";
 import { formatJobLine, formatJobHeader, formatAppliedJobLine, formatAppliedJobHeader } from "../lib/format.js";
 import { COLORS } from "../lib/constants.js";
 

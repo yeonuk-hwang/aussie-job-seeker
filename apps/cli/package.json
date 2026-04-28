@@ -1,5 +1,5 @@
 {
-  "name": "@job-seeker/cli",
+  "name": "@aussie-job-seeker/cli",
   "version": "1.0.0",
   "type": "module",
   "bin": {
@@ -9,8 +9,8 @@
     "start": "bun run src/index.ts"
   },
   "dependencies": {
-    "@job-seeker/core": "workspace:*",
-    "@job-seeker/config": "workspace:*",
+    "@aussie-job-seeker/core": "workspace:*",
+    "@aussie-job-seeker/config": "workspace:*",
     "cli-table3": "^0.6.5",
     "meow": "^13.2.0"
   }

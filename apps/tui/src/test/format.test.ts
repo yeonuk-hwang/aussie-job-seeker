@@ -1,6 +1,6 @@
 import { test, expect, describe } from "bun:test";
 import { formatJobLine, formatJobPreview } from "../lib/format.js";
-import type { Job } from "@job-seeker/core";
+import type { Job } from "@aussie-job-seeker/core";
 
 describe("formatJobLine", () => {
   const baseJob: Job = {

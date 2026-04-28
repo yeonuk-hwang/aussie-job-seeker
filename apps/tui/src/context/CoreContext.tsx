@@ -1,5 +1,5 @@
 import { createContext, useContext } from "react";
-import type { JobSeekerCore } from "@job-seeker/core";
+import type { JobSeekerCore } from "@aussie-job-seeker/core";
 
 export const CoreContext = createContext<JobSeekerCore | null>(null);
 

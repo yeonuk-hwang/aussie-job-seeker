@@ -1,4 +1,4 @@
-import type { Job } from "@job-seeker/core";
+import type { Job } from "@aussie-job-seeker/core";
 
 export function formatJobLine(job: Job): string {
   const platform = (job.platform || "N/A").padEnd(8);

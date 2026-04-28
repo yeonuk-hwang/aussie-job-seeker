@@ -169,7 +169,7 @@ Based on actual inspection:
 job-seeking-helper-node/
 ├── apps/
 │   └── cli/
-│       ├── src/index.ts          # Entry point, uses @job-seeker/core
+│       ├── src/index.ts          # Entry point, uses @aussie-job-seeker/core
 │       └── package.json
 ├── packages/
 │   └── core/
@@ -254,7 +254,7 @@ From work type text (e.g., "Contract/Temp"):
 cd apps/cli && bun run src/index.ts
 
 # Install dependencies for a workspace
-bun add <package> --filter @job-seeker/core
+bun add <package> --filter @aussie-job-seeker/core
 ```
 
 ## Database Schema (TODO)

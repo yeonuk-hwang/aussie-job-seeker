@@ -1,5 +1,5 @@
 import type { Page } from "playwright-core";
-import type { ScraperConfig } from "@job-seeker/config";
+import type { ScraperConfig } from "@aussie-job-seeker/config";
 import type { ScraperOptions, ScraperResult } from "../types";
 
 export abstract class BaseScraper {

@@ -7,12 +7,12 @@ This project is a CLI tool designed to scrape job postings from LinkedIn and See
 ## 2. Workspace Structure
 
 ```text
-/job-seeker-workspace
+/aussie-job-seeker-workspace
 ├── package.json          # Bun Workspace Definition
 ├── .auth-session/        # [Security] Persistent auth state (Git Ignored)
 ├── packages/
 │   ├── config/           # Centralized configuration (Zod + env)
-│   └── core/             # [Logic/Data] Core Engine (@job-seeker/core)
+│   └── core/             # [Logic/Data] Core Engine (@aussie-job-seeker/core)
 │       ├── src/
 │       │   ├── schema/       # Drizzle SQLite schemas
 │       │   ├── db/           # bun:sqlite + Drizzle ORM
@@ -25,8 +25,8 @@ This project is a CLI tool designed to scrape job postings from LinkedIn and See
 │       ├── index.ts          # Public API exports
 │       └── tests/
 └── apps/
-    ├── cli/                # [UI] CLI Execution Layer (@job-seeker/cli)
-    └── tui/                # [UI] TUI Execution Layer (@job-seeker/tui) — future
+    ├── cli/                # [UI] CLI Execution Layer (@aussie-job-seeker/cli)
+    └── tui/                # [UI] TUI Execution Layer (@aussie-job-seeker/tui) — future
 ```
 
 ## 3. Core Architecture

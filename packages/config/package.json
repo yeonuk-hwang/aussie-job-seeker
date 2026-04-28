@@ -1,5 +1,5 @@
 {
-  "name": "@job-seeker/config",
+  "name": "@aussie-job-seeker/config",
   "version": "1.0.0",
   "type": "module",
   "main": "src/index.ts",

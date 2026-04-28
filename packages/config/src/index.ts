@@ -1,8 +1,8 @@
 import { z } from "zod";
-import envPaths from "env-paths";
 import { join } from "path";
+import { APP_PATHS } from "./paths";
 
-const paths = envPaths("job-seeker", { suffix: "" });
+export { APP_PATHS };
 
 const delayConfigSchema = z.object({
   min: z.number().default(4000),
@@ -48,11 +48,11 @@ export type ScraperConfig = AppConfig["scraping"];
 function getDefaultDbPath(nodeEnv: string | undefined): string {
   const isProd = nodeEnv === "production";
   const suffix = isProd ? "prod" : "dev";
-  return join(paths.data, `jobs-${suffix}.sqlite`);
+  return join(APP_PATHS.data, `jobs-${suffix}.sqlite`);
 }
 
 function getDefaultAuthDir(): string {
-  return join(paths.data, "auth-session");
+  return join(APP_PATHS.data, "auth-session");
 }
 
 function getEnv(key: string): string | undefined {

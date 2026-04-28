@@ -1,8 +1,8 @@
 import { useState, useCallback, useEffect, useRef } from "react";
 import { useKeyboard, useRenderer, useTerminalDimensions } from "@opentui/react";
 import { RGBA, VignetteEffect } from "@opentui/core";
-import { createCore, type JobSeekerCore } from "@job-seeker/core";
-import { loadConfig } from "@job-seeker/config";
+import { createCore, type JobSeekerCore } from "@aussie-job-seeker/core";
+import { loadConfig } from "@aussie-job-seeker/config";
 import { CoreContext } from "./context/CoreContext.js";
 import { Header } from "./components/Header.js";
 import { StatusBar } from "./components/StatusBar.js";

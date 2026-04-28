@@ -1,5 +1,5 @@
 import { defineConfig } from "drizzle-kit";
-import { loadConfig } from "@job-seeker/config";
+import { loadConfig } from "@aussie-job-seeker/config";
 
 const config = loadConfig();
 

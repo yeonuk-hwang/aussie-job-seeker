@@ -1,7 +1,7 @@
 import { test, expect, afterEach } from "bun:test";
 import { testRender } from "@opentui/react/test-utils";
 import { ExcludedCompaniesModal } from "../components/ExcludedCompaniesModal.js";
-import type { ExcludedCompany } from "@job-seeker/core";
+import type { ExcludedCompany } from "@aussie-job-seeker/core";
 
 let testSetup: Awaited<ReturnType<typeof testRender>>;
 

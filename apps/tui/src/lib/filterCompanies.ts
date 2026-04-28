@@ -1,5 +1,5 @@
 import Fuse from "fuse.js";
-import type { ExcludedCompany } from "@job-seeker/core";
+import type { ExcludedCompany } from "@aussie-job-seeker/core";
 
 export function filterCompanies(
   companies: ExcludedCompany[],

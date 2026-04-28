@@ -1,5 +1,5 @@
 import type { Page } from "playwright-core";
-import type { ScraperConfig } from "@job-seeker/config";
+import type { ScraperConfig } from "@aussie-job-seeker/config";
 import type { BaseScraper } from "./base-scraper";
 
 const registry = new Map<

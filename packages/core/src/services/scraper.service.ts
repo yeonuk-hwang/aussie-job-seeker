@@ -1,6 +1,6 @@
 import type { Platform } from "../types";
 import type { SearchUrlRepository, JobRepository } from "../repositories";
-import type { ScraperConfig } from "@job-seeker/config";
+import type { ScraperConfig } from "@aussie-job-seeker/config";
 import { createScraper } from "../scrapers";
 import { createLogger } from "./logger.service";
 import { BrowserService } from "./browser.service";

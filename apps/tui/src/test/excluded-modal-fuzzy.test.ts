@@ -1,7 +1,7 @@
 import { test, expect, describe } from "bun:test";
 import { filterCompanies } from "../lib/filterCompanies.js";
 import { handleExcludedModalKey } from "../lib/excludedModalKeyboard.js";
-import type { ExcludedCompany } from "@job-seeker/core";
+import type { ExcludedCompany } from "@aussie-job-seeker/core";
 
 function makeCompany(id: number, name: string): ExcludedCompany {
   return {

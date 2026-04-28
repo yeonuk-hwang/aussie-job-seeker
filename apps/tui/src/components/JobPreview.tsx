@@ -1,4 +1,4 @@
-import type { Job } from "@job-seeker/core";
+import type { Job } from "@aussie-job-seeker/core";
 import { formatJobPreview } from "../lib/format.js";
 import { COLORS } from "../lib/constants.js";
 

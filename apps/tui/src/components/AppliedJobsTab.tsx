@@ -4,7 +4,7 @@ import { useJobList } from "../hooks/useJobList.js";
 import { JobTable } from "./JobTable.js";
 import { COLORS } from "../lib/constants.js";
 import { fuzzySearchAppliedJobs } from "../lib/fuzzySearch.js";
-import type { Job } from "@job-seeker/core";
+import type { Job } from "@aussie-job-seeker/core";
 
 export interface AppliedJobsTabHandle {
   getSelectedJob: () => Job | null;

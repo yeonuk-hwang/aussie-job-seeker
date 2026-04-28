@@ -6,7 +6,7 @@ import { JobPreview } from "./JobPreview.js";
 import { COLORS } from "../lib/constants.js";
 import { formatStatus } from "../lib/format.js";
 import { executeExcludeCompany } from "../lib/excludeCompanyLogic.js";
-import type { Job } from "@job-seeker/core";
+import type { Job } from "@aussie-job-seeker/core";
 
 export interface JobListTabHandle {
   getSelectedJob: () => Job | null;

@@ -1,7 +1,7 @@
 import { useState, useCallback, useLayoutEffect, useMemo, useEffect } from "react";
 import { useKeyboard } from "@opentui/react";
 import { RGBA } from "@opentui/core";
-import type { ExcludedCompany } from "@job-seeker/core";
+import type { ExcludedCompany } from "@aussie-job-seeker/core";
 import { COLORS } from "../lib/constants.js";
 import { handleExcludedModalKey } from "../lib/excludedModalKeyboard.js";
 import { filterCompanies } from "../lib/filterCompanies.js";

@@ -3,7 +3,7 @@ import { useKeyboard } from "@opentui/react";
 import { RGBA } from "@opentui/core";
 import { useCore } from "../context/CoreContext.js";
 import { COLORS } from "../lib/constants.js";
-import type { ApplicationStatus } from "@job-seeker/core";
+import type { ApplicationStatus } from "@aussie-job-seeker/core";
 import Fuse from "fuse.js";
 
 function truncate(s: string, n: number): string {

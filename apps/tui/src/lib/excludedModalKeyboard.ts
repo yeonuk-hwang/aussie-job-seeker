@@ -1,4 +1,4 @@
-import type { ExcludedCompany } from "@job-seeker/core";
+import type { ExcludedCompany } from "@aussie-job-seeker/core";
 
 export interface ExcludedModalState {
   selectedIndex: number;

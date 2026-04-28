@@ -1,4 +1,4 @@
-import type { Job } from "@job-seeker/core";
+import type { Job } from "@aussie-job-seeker/core";
 
 // Column widths shared between header and data rows
 const COLS = {

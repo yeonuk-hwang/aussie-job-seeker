@@ -1,6 +1,6 @@
-import envPaths from "env-paths";
 import { join } from "path";
-import type { AppConfig, ScraperConfig } from "@job-seeker/config";
+import type { AppConfig, ScraperConfig } from "@aussie-job-seeker/config";
+import { APP_PATHS } from "@aussie-job-seeker/config";
 import { getDatabase } from "../db";
 import {
   SQLiteSearchUrlRepository,
@@ -33,7 +33,7 @@ export interface CoreConfig {
 }
 
 function getDefaultAuthDir(): string {
-  return join(envPaths("job-seeker", { suffix: "" }).data, "auth-session");
+  return join(APP_PATHS.data, "auth-session");
 }
 
 function getDefaultScrapingConfig(): ScraperConfig {
@@ -49,7 +49,7 @@ function getDefaultScrapingConfig(): ScraperConfig {
 }
 
 function getDefaultLogDir(): string {
-  return join(envPaths("job-seeker", { suffix: "" }).data, "logs");
+  return join(APP_PATHS.data, "logs");
 }
 
 export function createCore(
