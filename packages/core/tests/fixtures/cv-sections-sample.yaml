@@ -1,0 +1,20 @@
+sections:
+  summary:
+    - "Experienced software engineer with a focus on cloud infrastructure."
+  experience:
+    - company: "TestCorp"
+      position: "Software Engineer"
+      start_date: 2022-01
+      end_date: present
+      highlights:
+        - "Built scalable systems on AWS"
+        - "Used Python and TypeScript"
+  education:
+    - institution: "Test University"
+      area: "Computer Science"
+      degree: "BS"
+      start_date: 2018-01
+      end_date: 2022-01
+  skills:
+    - label: "Languages"
+      details: "Python, TypeScript"

@@ -8,6 +8,7 @@ import type { SearchUrl, Job, ExcludedCompany, ApplicationStatus } from "./schem
 import type { SearchUrlInput } from "./services/search-url.service";
 import type { ScrapeResult } from "./services/scraper.service";
 import { LogLevel } from "./types";
+import type { CVGenerator, CVGenerationOptions, CVGenerationResult } from "./cv";
 
 export { LogLevel };
 export type { CoreConfig } from "./di/container";
@@ -154,6 +155,17 @@ export class ScrapingFacade {
   }
 }
 
+export class CVFacade {
+  constructor(private generator: CVGenerator) {}
+
+  async generate(
+    jobId: number,
+    options?: CVGenerationOptions,
+  ): Promise<CVGenerationResult> {
+    return this.generator.generate(jobId, options);
+  }
+}
+
 import { Database } from "bun:sqlite";
 
 // ---------------------------------------------------------------------------
@@ -167,6 +179,7 @@ export interface CoreDependencies {
   jobApplicationService: JobApplicationService;
   applicationStatusService: ApplicationStatusService;
   scraperService: ScraperService;
+  cvGenerator?: CVGenerator;
   databasePath: string;
 }
 
@@ -177,6 +190,7 @@ export class JobSeekerCore {
   jobApplications: JobApplicationFacade;
   applicationStatuses: ApplicationStatusFacade;
   scraping: ScrapingFacade;
+  cv: CVFacade;
   private databasePath: string;
 
   constructor(deps: CoreDependencies) {
@@ -186,6 +200,9 @@ export class JobSeekerCore {
     this.jobApplications = new JobApplicationFacade(deps.jobApplicationService);
     this.applicationStatuses = new ApplicationStatusFacade(deps.applicationStatusService);
     this.scraping = new ScrapingFacade(deps.scraperService);
+    this.cv = deps.cvGenerator
+      ? new CVFacade(deps.cvGenerator)
+      : { generate: async () => { throw new Error("CVGenerator not configured"); } } as CVFacade;
     this.databasePath = deps.databasePath;
   }
 

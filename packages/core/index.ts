@@ -7,9 +7,30 @@ export {
   ApplicationStatusFacade,
   ExcludedCompanyFacade,
   ScrapingFacade,
+  CVFacade,
 } from "./src/core";
 export type { CoreConfig, CoreDependencies } from "./src/core";
 export { createCore } from "./src/di/container";
+
+// CV Generation
+export {
+  CVGenerator,
+  parseProfile,
+  mergeCV,
+  ClaudeCodeProvider,
+  AnthropicProvider,
+  CV_SYSTEM_PROMPT,
+  generateCVUserPrompt,
+  generateCVFixPrompt,
+} from "./src/cv";
+export type {
+  CVGenerationOptions,
+  CVGenerationResult,
+  CVLLMProvider,
+  ProfileHeader,
+  ParsedProfile,
+  MergeCVInput,
+} from "./src/cv";
 
 // Public Types
 export type {

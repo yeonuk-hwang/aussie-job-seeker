@@ -172,6 +172,20 @@ export async function unapplyJob(core: JobSeekerCore, id: number): Promise<void>
   }
 }
 
+export async function generateCv(core: JobSeekerCore, jobId: number, theme?: string): Promise<void> {
+  try {
+    console.log(`Generating CV for job ${jobId}...`);
+    const result = await core.cv.generate(jobId, { theme });
+    console.log("✓ CV generated successfully!");
+    console.log(`  Output directory: ${result.outputDir}`);
+    console.log(`  YAML file:        ${result.yamlPath}`);
+    console.log(`  PDF file:         ${result.pdfPath}`);
+  } catch (error) {
+    console.error(`✗ Failed to generate CV for job ${jobId}:`, error);
+    process.exit(1);
+  }
+}
+
 export async function copyJobDescription(core: JobSeekerCore, id: number): Promise<void> {
   try {
     const job = await core.jobs.getById(id);

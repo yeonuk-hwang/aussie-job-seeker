@@ -21,6 +21,7 @@ import { Logger } from "../services/logger.service";
 import { JobSeekerCore } from "../core";
 import type { LLMProvider } from "../llm";
 import { LogLevel } from "../types";
+import { CVGenerator } from "../cv";
 
 export interface CoreConfig {
   databasePath: string;
@@ -30,6 +31,13 @@ export interface CoreConfig {
   };
   scraping?: ScraperConfig;
   llmProvider?: LLMProvider;
+  cv?: {
+    jobApplicationsDir?: string;
+    profilePath?: string;
+    defaultTheme?: string;
+    maxRendercvRetries?: number;
+  };
+  anthropicApiKey?: string;
 }
 
 function getDefaultAuthDir(): string {
@@ -119,6 +127,16 @@ export function createCore(
     overrides?.scraperService ??
     new ScraperService(searchUrlRepo, jobRepo, browserService, jobProcessor, scrapingConfig);
 
+  const cvGenerator = config.cv
+    ? new CVGenerator(jobService, {
+        jobApplicationsDir: config.cv.jobApplicationsDir || join(APP_PATHS.data, "applications"),
+        profilePath: config.cv.profilePath || join(APP_PATHS.data, "profile.md"),
+        defaultTheme: config.cv.defaultTheme || "engineeringclassic",
+        maxRetries: config.cv.maxRendercvRetries ?? 3,
+        anthropicApiKey: config.anthropicApiKey,
+      })
+    : undefined;
+
   return new JobSeekerCore({
     searchUrlService,
     jobService,
@@ -126,6 +144,7 @@ export function createCore(
     jobApplicationService,
     applicationStatusService,
     scraperService,
+    cvGenerator,
     databasePath: config.databasePath,
   });
 }

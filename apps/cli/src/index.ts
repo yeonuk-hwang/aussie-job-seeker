@@ -12,6 +12,7 @@ import {
   applyJob,
   unapplyJob,
   copyJobDescription,
+  generateCv,
 } from "./commands/index.js";
 
 const helpText = `

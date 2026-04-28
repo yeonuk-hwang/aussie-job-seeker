@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { join } from "path";
+import { homedir } from "os";
 import { APP_PATHS } from "./paths";
 
 export { APP_PATHS };
@@ -8,6 +9,12 @@ const delayConfigSchema = z.object({
   min: z.number().default(4000),
   max: z.number().default(6000),
 });
+
+const defaultJobApplicationsDir = join(
+  homedir(),
+  "Documents",
+  "JobApplications",
+);
 
 const configSchema = z.object({
   nodeEnv: z.enum(["development", "production", "test"]).default("development"),
@@ -40,6 +47,15 @@ const configSchema = z.object({
       retryDelay: z.number().default(5000),
     }),
   }),
+  cv: z.object({
+    jobApplicationsDir: z.string().default(defaultJobApplicationsDir),
+    profilePath: z.string().default(
+      join(defaultJobApplicationsDir, "profile.md")
+    ),
+    defaultTheme: z.string().default("engineeringclassic"),
+    maxRendercvRetries: z.number().default(3),
+  }).default({}),
+  anthropicApiKey: z.string().optional(),
 });
 
 export type AppConfig = z.infer<typeof configSchema>;
@@ -111,6 +127,13 @@ export function loadConfig(overrideEnv?: Record<string, string | undefined>): Ap
           retryDelay: getValue('SCRAPE_RETRY_DELAY') ? parseInt(getValue('SCRAPE_RETRY_DELAY')!, 10) : undefined,
         },
       },
+      cv: {
+        jobApplicationsDir: getValue('JOB_APPLICATIONS_DIR') || undefined,
+        profilePath: getValue('PROFILE_PATH') || undefined,
+        defaultTheme: getValue('CV_DEFAULT_THEME') || undefined,
+        maxRendercvRetries: getValue('CV_MAX_RETRIES') ? parseInt(getValue('CV_MAX_RETRIES')!, 10) : undefined,
+      },
+      anthropicApiKey: getValue('ANTHROPIC_API_KEY'),
     };
 
     return configSchema.parse(rawConfig);

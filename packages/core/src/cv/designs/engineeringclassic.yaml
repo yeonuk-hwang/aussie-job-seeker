@@ -1,0 +1,28 @@
+design:
+  theme: engineeringclassic
+  typography:
+    font_family:
+      body: Raleway
+      name: Raleway
+      headline: Raleway
+      connections: Raleway
+      section_titles: Raleway
+    bold:
+      name: false
+      section_titles: false
+  header:
+    alignment: left
+  links:
+    show_external_link_icon: false
+  section_titles:
+    type: with_full_line
+  sections:
+    show_time_spans_in: []
+  entries:
+    short_second_row: false
+    summary:
+      space_above: 0.12cm
+    highlights:
+      space_left: 0cm
+      space_above: 0.12cm
+      space_between_items: 0.12cm
