@@ -1,4 +1,13 @@
-export { LoggerService } from "./logger.service";
+export {
+  Logger,
+  createLogger,
+  ConsoleTransport,
+  FileTransport,
+} from "./logger.service";
+export type {
+  LoggerConfig,
+  LogContext,
+} from "./logger.service";
 
 // Internal services - not exported from main index
 export { SearchUrlService } from "./search-url.service";

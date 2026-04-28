@@ -52,7 +52,21 @@ export type {
   Platform,
   ScraperOptions,
   ScraperResult,
+  LogEntry,
+  LogTransport,
 } from "./src/types";
+
+// Logging
+export {
+  Logger,
+  createLogger,
+  ConsoleTransport,
+  FileTransport,
+} from "./src/services/logger.service";
+export type {
+  LoggerConfig,
+  LogContext,
+} from "./src/services/logger.service";
 
 // LLM
 export type { LLMProvider } from "./src/llm";
