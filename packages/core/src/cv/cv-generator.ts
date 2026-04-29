@@ -261,7 +261,7 @@ export class CVGenerator {
     outputDir: string,
   ): Promise<string> {
     const result =
-      await $`rendercv render ${yamlPath} --output-folder ${outputDir}`.quiet().nothrow();
+      await $`rendercv render ${yamlPath} --output-folder ${outputDir} --dont-generate-markdown --dont-generate-html --dont-generate-png`.quiet().nothrow();
 
     if (result.exitCode !== 0) {
       const stderr = result.stderr.toString();
