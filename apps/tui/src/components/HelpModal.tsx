@@ -13,17 +13,20 @@ export function HelpModal({ onClose }: HelpModalProps) {
     ]},
     { category: "Tabs", items: [
       { keys: "gt / gT", action: "Next / previous tab" },
-      { keys: "1 / 2 / 3", action: "Jump to tab" },
+      { keys: "1 / 2 / 3 / 4", action: "Jump to tab" },
     ]},
     { category: "View", items: [
       { keys: "Space", action: "Toggle preview pane" },
       { keys: "/", action: "Search jobs" },
     ]},
     { category: "Actions", items: [
-      { keys: "Enter", action: "Open job URL in browser" },
+      { keys: "Enter", action: "Open job URL / output dir" },
       { keys: "x", action: "Exclude current company" },
       { keys: "e", action: "Show excluded companies" },
       { keys: "a", action: "Apply job / change status" },
+      { keys: "c", action: "Generate CV + Cover Letter" },
+      { keys: "d", action: "Delete generated doc (in Generated Docs)" },
+      { keys: "D", action: "Clear all generated docs (in Generated Docs)" },
     ]},
     { category: "General", items: [
       { keys: "?", action: "Toggle this help" },

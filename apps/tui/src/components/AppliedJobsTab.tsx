@@ -4,11 +4,12 @@ import { useJobList } from "../hooks/useJobList.js";
 import { JobTable } from "./JobTable.js";
 import { COLORS } from "../lib/constants.js";
 import { fuzzySearchAppliedJobs } from "../lib/fuzzySearch.js";
-import type { Job } from "@aussie-job-seeker/core";
+import type { Job, BothGenerationResult } from "@aussie-job-seeker/core";
 
 export interface AppliedJobsTabHandle {
   getSelectedJob: () => Job | null;
   openUrl: () => void;
+  generateBoth: () => Promise<BothGenerationResult | null>;
   moveDown: () => void;
   moveUp: () => void;
   pageDown: (pageSize: number) => void;
@@ -92,6 +93,22 @@ export const AppliedJobsTab = forwardRef<AppliedJobsTabHandle, AppliedJobsTabPro
               : "xdg-open";
         spawn(cmd, [selectedJob.url], { detached: true, stdio: "ignore" }).unref();
         onNotification(`Opened ${selectedJob.position}`);
+      },
+      generateBoth: async () => {
+        if (!selectedJob?.id) {
+          onNotification("No job selected");
+          return null;
+        }
+        onNotification(`Generating CV & Cover Letter for ${selectedJob.position}...`);
+        try {
+          const result = await core.cv.generateBoth(selectedJob.id);
+          onNotification(`Done! Saved to ${result.cv.outputDir}`);
+          return result;
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : String(err);
+          onNotification(`Generation failed: ${msg}`);
+          return null;
+        }
       },
       moveDown: () => setSelectedIndex((i) => clampIndex(i + 1)),
       moveUp: () => setSelectedIndex((i) => clampIndex(i - 1)),

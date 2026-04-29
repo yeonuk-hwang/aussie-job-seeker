@@ -6,12 +6,13 @@ import { JobPreview } from "./JobPreview.js";
 import { COLORS } from "../lib/constants.js";
 import { formatStatus } from "../lib/format.js";
 import { executeExcludeCompany } from "../lib/excludeCompanyLogic.js";
-import type { Job } from "@aussie-job-seeker/core";
+import type { Job, BothGenerationResult } from "@aussie-job-seeker/core";
 
 export interface JobListTabHandle {
   getSelectedJob: () => Job | null;
   openUrl: () => void;
   excludeCompany: () => Promise<void>;
+  generateBoth: () => Promise<BothGenerationResult | null>;
   moveDown: () => void;
   moveUp: () => void;
   pageDown: (pageSize: number) => void;
@@ -107,6 +108,22 @@ export const JobListTab = forwardRef<JobListTabHandle, JobListTabProps>(
           onNotification,
           onExcludeCompany,
         });
+      },
+      generateBoth: async () => {
+        if (!selectedJob?.id) {
+          onNotification("No job selected");
+          return null;
+        }
+        onNotification(`Generating CV & Cover Letter for ${selectedJob.position}...`);
+        try {
+          const result = await core.cv.generateBoth(selectedJob.id);
+          onNotification(`Done! Saved to ${result.cv.outputDir}`);
+          return result;
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : String(err);
+          onNotification(`Generation failed: ${msg}`);
+          return null;
+        }
       },
       moveDown: () => setSelectedIndex((i) => clampIndex(i + 1)),
       moveUp: () => setSelectedIndex((i) => clampIndex(i - 1)),

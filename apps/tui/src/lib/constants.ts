@@ -2,6 +2,7 @@ export const TABS = [
   { id: "jobs", label: "Job Listings", key: "1" },
   { id: "urls", label: "Search URLs", key: "2" },
   { id: "applied", label: "Applied Jobs", key: "3" },
+  { id: "generated", label: "Generated Docs", key: "4" },
 ] as const;
 
 export type TabId = (typeof TABS)[number]["id"];

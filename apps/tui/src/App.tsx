@@ -1,14 +1,16 @@
 import { useState, useCallback, useEffect, useRef } from "react";
 import { useKeyboard, useRenderer, useTerminalDimensions } from "@opentui/react";
 import { RGBA, VignetteEffect } from "@opentui/core";
-import { createCore, type JobSeekerCore } from "@aussie-job-seeker/core";
+import { createCore, type JobSeekerCore, type BothGenerationResult } from "@aussie-job-seeker/core";
 import { loadConfig } from "@aussie-job-seeker/config";
 import { CoreContext } from "./context/CoreContext.js";
+import { GeneratedDocsProvider, useGeneratedDocs } from "./context/GeneratedDocsContext.js";
 import { Header } from "./components/Header.js";
 import { StatusBar } from "./components/StatusBar.js";
 import { JobListTab, type JobListTabHandle } from "./components/JobListTab.js";
 import { SearchUrlTab, type SearchUrlTabHandle } from "./components/SearchUrlTab.js";
 import { AppliedJobsTab, type AppliedJobsTabHandle } from "./components/AppliedJobsTab.js";
+import { GeneratedDocsTab, type GeneratedDocsTabHandle } from "./components/GeneratedDocsTab.js";
 import { HelpModal } from "./components/HelpModal.js";
 import { ExcludedCompaniesModal } from "./components/ExcludedCompaniesModal.js";
 import { StatusModal } from "./components/StatusModal.js";
@@ -18,6 +20,14 @@ import { useExcludedCompanies } from "./hooks/useExcludedCompanies.js";
 import { TABS, type TabId, COLORS } from "./lib/constants.js";
 
 export function App() {
+  return (
+    <GeneratedDocsProvider>
+      <AppInner />
+    </GeneratedDocsProvider>
+  );
+}
+
+function AppInner() {
   const renderer = useRenderer();
   useEffect(() => {
     const fx = new VignetteEffect(0);
@@ -47,9 +57,26 @@ export function App() {
   const notifTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pendingGTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  // Refs to avoid stale closures in useKeyboard
+  const showHelpRef = useRef(showHelp);
+  const showExcludedRef = useRef(showExcluded);
+  const showStatusModalRef = useRef(showStatusModal);
+  const showAddModalRef = useRef(showAddModal);
+  const showEditModalRef = useRef(showEditModal);
+  const isSearchModeRef = useRef(isSearchMode);
+  useEffect(() => { showHelpRef.current = showHelp; }, [showHelp]);
+  useEffect(() => { showExcludedRef.current = showExcluded; }, [showExcluded]);
+  useEffect(() => { showStatusModalRef.current = showStatusModal; }, [showStatusModal]);
+  useEffect(() => { showAddModalRef.current = showAddModal; }, [showAddModal]);
+  useEffect(() => { showEditModalRef.current = showEditModal; }, [showEditModal]);
+  useEffect(() => { isSearchModeRef.current = isSearchMode; }, [isSearchMode]);
+
   const jobListRef = useRef<JobListTabHandle>(null);
   const searchUrlRef = useRef<SearchUrlTabHandle>(null);
   const appliedRef = useRef<AppliedJobsTabHandle>(null);
+  const generatedRef = useRef<GeneratedDocsTabHandle>(null);
+
+  const { addDocument, clearDocuments } = useGeneratedDocs();
 
   // Initialize core
   useEffect(() => {
@@ -98,6 +125,8 @@ export function App() {
         return searchUrlRef.current;
       case "applied":
         return appliedRef.current;
+      case "generated":
+        return generatedRef.current;
     }
   }, [activeTab]);
 
@@ -130,6 +159,8 @@ export function App() {
       jobListRef.current?.openUrl();
     } else if (activeTab === "applied") {
       appliedRef.current?.openUrl();
+    } else if (activeTab === "urls") {
+      searchUrlRef.current?.openUrl();
     }
   }, [activeTab]);
 
@@ -166,6 +197,35 @@ export function App() {
     }
   }, [activeTab, core, notify]);
 
+  const handleGenerateBoth = useCallback(async () => {
+    let result: BothGenerationResult | null = null;
+    if (activeTab === "jobs") {
+      result = await jobListRef.current?.generateBoth();
+    } else if (activeTab === "applied") {
+      result = await appliedRef.current?.generateBoth();
+    }
+    if (result) {
+      const job =
+        activeTab === "jobs"
+          ? jobListRef.current?.getSelectedJob()
+          : appliedRef.current?.getSelectedJob();
+      if (job) {
+        addDocument({
+          id: `${job.id}-${Date.now()}`,
+          jobId: job.id,
+          jobTitle: job.position,
+          companyName: job.company_name || "",
+          generatedAt: Date.now(),
+          cvPdfPath: result.cv.pdfPath,
+          cvYamlPath: result.cv.yamlPath,
+          coverLetterPdfPath: result.coverLetter.pdfPath,
+          coverLetterYamlPath: result.coverLetter.yamlPath,
+          outputDir: result.cv.outputDir,
+        });
+      }
+    }
+  }, [activeTab, addDocument]);
+
   const handleToggleUrl = useCallback(() => {
     if (activeTab === "urls") {
       searchUrlRef.current?.toggle();
@@ -198,29 +258,32 @@ export function App() {
 
   // Keyboard handling
   useKeyboard((key) => {
+    // Use refs to avoid stale closures
+    const anyModalOpen = showHelpRef.current || showExcludedRef.current || showStatusModalRef.current || showAddModalRef.current || showEditModalRef.current;
+
     // Modal / Search escape
     if (key.name === "escape" || (key.ctrl && key.name === "c")) {
-      if (showHelp) {
+      if (showHelpRef.current) {
         setShowHelp(false);
         return;
       }
-      if (showExcluded) {
+      if (showExcludedRef.current) {
         setShowExcluded(false);
         return;
       }
-      if (showStatusModal) {
+      if (showStatusModalRef.current) {
         setShowStatusModal(false);
         return;
       }
-      if (showAddModal) {
+      if (showAddModalRef.current) {
         setShowAddModal(false);
         return;
       }
-      if (showEditModal) {
+      if (showEditModalRef.current) {
         setShowEditModal(false);
         return;
       }
-      if (isSearchMode) {
+      if (isSearchModeRef.current) {
         setIsSearchMode(false);
         setSearchQuery("");
         return;
@@ -229,26 +292,26 @@ export function App() {
       return;
     }
 
-    if (key.name === "q" && !isSearchMode && !showHelp && !showExcluded && !showAddModal && !showEditModal) {
+    if (key.name === "q" && !isSearchModeRef.current && !showHelpRef.current && !showExcludedRef.current && !showAddModalRef.current && !showEditModalRef.current) {
       renderer.destroy();
       return;
     }
 
     // Help toggle
     if (key.name === "?" || (key.shift && key.name === "/")) {
-      if (!isSearchMode && !showAddModal && !showEditModal) {
+      if (!isSearchModeRef.current && !showAddModalRef.current && !showEditModalRef.current) {
         setShowHelp((h) => !h);
       }
       return;
     }
 
     // Modals and search block most keys
-    if (showHelp || showExcluded || showStatusModal || showAddModal || showEditModal) {
+    if (anyModalOpen) {
       return;
     }
 
     // Search mode input handling
-    if (isSearchMode) {
+    if (isSearchModeRef.current) {
       if (key.name === "return") {
         setIsSearchMode(false);
         return;
@@ -312,6 +375,7 @@ export function App() {
     if (key.name === "1") jumpTab(1);
     if (key.name === "2") jumpTab(2);
     if (key.name === "3") jumpTab(3);
+    if (key.name === "4") jumpTab(4);
 
     if (key.name === "/") {
       setIsSearchMode(true);
@@ -357,7 +421,11 @@ export function App() {
     }
 
     if (key.name === "return" || key.name === "enter") {
-      handleOpenUrl();
+      if (activeTab === "generated") {
+        generatedRef.current?.openSelected();
+      } else {
+        handleOpenUrl();
+      }
       return;
     }
 
@@ -368,6 +436,21 @@ export function App() {
 
     if (key.name === "a" && (activeTab === "jobs" || activeTab === "applied")) {
       handleApplyOrChangeStatus();
+      return;
+    }
+
+    if (key.name === "c" && (activeTab === "jobs" || activeTab === "applied")) {
+      handleGenerateBoth();
+      return;
+    }
+
+    if (key.name === "d" && activeTab === "generated") {
+      if (key.shift) {
+        clearDocuments();
+        notify("Cleared all generated documents");
+      } else {
+        generatedRef.current?.deleteSelected();
+      }
       return;
     }
 
@@ -388,10 +471,12 @@ export function App() {
 
   const statusMessage =
     activeTab === "jobs"
-      ? "j/k:nav /:search Space:preview Enter:url x:exclude e:excluded a:apply ?:help q:quit"
+      ? "j/k:nav /:search Space:preview Enter:url x:exclude e:excluded a:apply c:generate ?:help q:quit"
       : activeTab === "urls"
-        ? "j/k:nav e:toggle i:edit n:add d:delete s:scrape ?:help q:quit"
-        : "j/k:nav /:search Enter:url a:status ?:help q:quit";
+        ? "j/k:nav Enter:open e:toggle i:edit n:add d:delete s:scrape ?:help q:quit"
+        : activeTab === "applied"
+          ? "j/k:nav /:search Enter:url a:status c:generate ?:help q:quit"
+          : "j/k:nav Enter:open d:delete D:clear ?:help q:quit";
 
   return (
     <CoreContext.Provider value={core}>
@@ -425,6 +510,10 @@ export function App() {
               searchQuery={searchQuery}
               onNotification={notify}
             />
+          )}
+
+          {activeTab === "generated" && (
+            <GeneratedDocsTab ref={generatedRef} onNotification={notify} />
           )}
         </box>
 
@@ -521,14 +610,14 @@ export function App() {
           >
             <AddSearchUrlModal
               onAdd={async (urlStr, title) => {
+                setShowAddModal(false);
                 try {
                   await core?.urls.add({ url: urlStr, title: title || undefined });
                   notify("Added new search URL");
-                  await searchUrlRef.current?.scrapeSelected?.();
+                  await searchUrlRef.current?.refresh?.();
                 } catch (err) {
                   notify(`Failed: ${err}`);
                 }
-                setShowAddModal(false);
               }}
               onClose={() => setShowAddModal(false)}
             />
@@ -551,14 +640,14 @@ export function App() {
               initialUrl={editUrlData.url}
               initialTitle={editUrlData.title}
               onSave={async (urlStr, title) => {
+                setShowEditModal(false);
                 try {
                   await core?.urls.update(editUrlId, { url: urlStr, title: title || undefined });
                   notify("Updated search URL");
-                  await searchUrlRef.current?.scrapeSelected?.();
+                  await searchUrlRef.current?.refresh?.();
                 } catch (err) {
                   notify(`Failed: ${err}`);
                 }
-                setShowEditModal(false);
               }}
               onClose={() => setShowEditModal(false)}
             />
