@@ -51,6 +51,14 @@ export function mergeCV(input: MergeCVInput): string {
     );
   }
 
+  // RenderCV expects TextEntry sections to be wrapped in a list.
+  // Auto-wrap any string-valued section into a single-element array.
+  for (const [key, value] of Object.entries(sections)) {
+    if (typeof value === "string") {
+      sections[key] = [value];
+    }
+  }
+
   // Build the cv block
   const cvBlock: Record<string, unknown> = {
     name: header.name,

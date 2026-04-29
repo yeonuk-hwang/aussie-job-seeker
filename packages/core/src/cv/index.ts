@@ -17,3 +17,12 @@ export {
   generateCVUserPrompt,
   generateCVFixPrompt,
 } from "./prompts.js";
+
+export { CoverLetterGenerator } from "./cover-letter-generator.js";
+export type { CoverLetterGenerationResult } from "./cover-letter-generator.js";
+
+export {
+  COVER_LETTER_SYSTEM_PROMPT,
+  generateCoverLetterUserPrompt,
+  generateCoverLetterFixPrompt,
+} from "./cover-letter-prompts.js";

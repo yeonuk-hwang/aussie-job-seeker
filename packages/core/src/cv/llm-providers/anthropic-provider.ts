@@ -1,5 +1,5 @@
 import { generateText } from "ai";
-import { anthropic } from "@ai-sdk/anthropic";
+import { createAnthropic } from "@ai-sdk/anthropic";
 import type { CVLLMProvider } from "../ports.js";
 import {
   CV_SYSTEM_PROMPT,
@@ -46,8 +46,9 @@ export class AnthropicProvider implements CVLLMProvider {
     });
 
     const startTime = Date.now();
+    const anthropic = createAnthropic({ apiKey: this.apiKey });
     const { text, usage } = await generateText({
-      model: anthropic(ANTHROPIC_MODEL, { apiKey: this.apiKey }),
+      model: anthropic(ANTHROPIC_MODEL),
       system: CV_SYSTEM_PROMPT,
       prompt: userPrompt,
     });
@@ -75,8 +76,9 @@ export class AnthropicProvider implements CVLLMProvider {
     });
 
     const startTime = Date.now();
+    const anthropic = createAnthropic({ apiKey: this.apiKey });
     const { text, usage } = await generateText({
-      model: anthropic(ANTHROPIC_MODEL, { apiKey: this.apiKey }),
+      model: anthropic(ANTHROPIC_MODEL),
       prompt,
     });
     const elapsed = Date.now() - startTime;

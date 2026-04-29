@@ -1,0 +1,30 @@
+design:
+  theme: engineeringclassic
+  page:
+    size: a4
+  typography:
+    font_family:
+      body: Open Sauce Sans
+      name: Open Sauce Sans
+      headline: Open Sauce Sans
+      connections: Open Sauce Sans
+      section_titles: Open Sauce Sans
+    bold:
+      name: false
+      section_titles: false
+  header:
+    alignment: left
+  links:
+    show_external_link_icon: false
+  section_titles:
+    type: without_line
+  sections:
+    show_time_spans_in: []
+  entries:
+    short_second_row: false
+    summary:
+      space_above: 0.12cm
+    highlights:
+      space_left: 0cm
+      space_above: 0.12cm
+      space_between_items: 0.12cm

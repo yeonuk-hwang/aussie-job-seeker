@@ -28,6 +28,7 @@ export class CVGenerator {
   private jobApplicationsDir: string;
   private profilePath: string;
   private defaultTheme: string;
+  private defaultDesignFile?: string;
   private maxRetries: number;
   private anthropicApiKey?: string;
   private llmProvider?: CVLLMProvider;
@@ -39,6 +40,7 @@ export class CVGenerator {
       jobApplicationsDir: string;
       profilePath: string;
       defaultTheme: string;
+      defaultDesignFile?: string;
       maxRetries: number;
       anthropicApiKey?: string;
       llmProvider?: CVLLMProvider;
@@ -49,6 +51,7 @@ export class CVGenerator {
     this.jobApplicationsDir = options.jobApplicationsDir;
     this.profilePath = options.profilePath;
     this.defaultTheme = options.defaultTheme;
+    this.defaultDesignFile = options.defaultDesignFile;
     this.maxRetries = options.maxRetries;
     this.anthropicApiKey = options.anthropicApiKey;
     this.llmProvider = options.llmProvider;
@@ -88,21 +91,12 @@ export class CVGenerator {
     });
 
     // 3. Load design template
-    const theme = options?.theme || this.defaultTheme;
-    const designPath = options?.designFile || this.getDesignPath(theme);
+    const designPath = options?.designFile || this.defaultDesignFile || this.getDesignPath(this.defaultTheme);
     const designYaml = readFileSync(designPath, "utf-8");
-    this.logger.info("Design template loaded", { theme, designPath });
+    this.logger.info("Design template loaded", { designPath });
 
     // 4. Determine output directory
-    const today = new Date();
-    const dateStr = today.toISOString().slice(0, 10).replace(/-/g, "");
-    const companySafe = this.sanitizeFilename(job.company_name || "Unknown");
-    const positionSafe = this.sanitizeFilename(job.position);
-    const platformSafe = this.sanitizeFilename(job.platform);
-    const outputDir = join(
-      this.jobApplicationsDir,
-      `${dateStr}_${companySafe}_${positionSafe}_${platformSafe}`,
-    );
+    const outputDir = this.computeOutputDir(job);
     mkdirSync(outputDir, { recursive: true });
     this.logger.info("Output directory created", { outputDir });
 
@@ -163,9 +157,16 @@ export class CVGenerator {
       sectionsYaml,
       designYaml,
     });
+    // Post-process: fix dollar signs and remove "Early Adopter"
+    let processedYaml = cvYaml;
+    processedYaml = processedYaml.replace(/US\$/g, "USD ");
+    processedYaml = processedYaml.replace(/\$([0-9])/g, "USD $1");
+    processedYaml = processedYaml.replace(/\(Early Adopter\)/g, "");
+    processedYaml = processedYaml.replace(/Early Adopter/g, "");
+
     const yamlPath = join(outputDir, "cv.yaml");
-    writeFileSync(yamlPath, cvYaml, "utf-8");
-    this.logger.info("cv.yaml written", { yamlPath, sizeBytes: cvYaml.length });
+    writeFileSync(yamlPath, processedYaml, "utf-8");
+    this.logger.info("cv.yaml written", { yamlPath, sizeBytes: processedYaml.length });
 
     // 7. Run rendercv with retry loop for validation errors
     let pdfPath = "";
@@ -283,6 +284,18 @@ export class CVGenerator {
     }
 
     throw new Error("rendercv succeeded but no PDF was found in the output directory");
+  }
+
+  computeOutputDir(job: Job): string {
+    const today = new Date();
+    const dateStr = today.toISOString().slice(0, 10).replace(/-/g, "");
+    const companySafe = this.sanitizeFilename(job.company_name || "Unknown");
+    const positionSafe = this.sanitizeFilename(job.position);
+    const platformSafe = this.sanitizeFilename(job.platform);
+    return join(
+      this.jobApplicationsDir,
+      `${dateStr}_${companySafe}_${positionSafe}_${platformSafe}`,
+    );
   }
 
   private getDesignPath(theme: string): string {
