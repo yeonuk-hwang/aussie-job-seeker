@@ -30,7 +30,15 @@ export type {
   ProfileHeader,
   ParsedProfile,
   MergeCVInput,
+  CoverLetterGenerationResult,
 } from "./src/cv";
+export {
+  CoverLetterGenerator,
+  COVER_LETTER_SYSTEM_PROMPT,
+  generateCoverLetterUserPrompt,
+  generateCoverLetterFixPrompt,
+} from "./src/cv";
+export type { BothGenerationResult } from "./src/core";
 
 // Public Types
 export type {

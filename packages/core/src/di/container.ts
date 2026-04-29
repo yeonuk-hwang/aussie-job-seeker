@@ -21,7 +21,7 @@ import { Logger } from "../services/logger.service";
 import { JobSeekerCore } from "../core";
 import type { LLMProvider } from "../llm";
 import { LogLevel } from "../types";
-import { CVGenerator } from "../cv";
+import { CVGenerator, CoverLetterGenerator } from "../cv";
 
 export interface CoreConfig {
   databasePath: string;
@@ -132,7 +132,16 @@ export function createCore(
         jobApplicationsDir: config.cv.jobApplicationsDir || join(APP_PATHS.data, "applications"),
         profilePath: config.cv.profilePath || join(APP_PATHS.data, "profile.md"),
         defaultTheme: config.cv.defaultTheme || "engineeringclassic",
+        defaultDesignFile: join(import.meta.dir, "..", "cv", "designs", "design-cv.yaml"),
         maxRetries: config.cv.maxRendercvRetries ?? 3,
+        anthropicApiKey: config.anthropicApiKey,
+      })
+    : undefined;
+
+  const coverLetterGenerator = cvGenerator
+    ? new CoverLetterGenerator(jobService, cvGenerator, {
+        profilePath: config.cv?.profilePath || join(APP_PATHS.data, "profile.md"),
+        maxRetries: config.cv?.maxRendercvRetries ?? 3,
         anthropicApiKey: config.anthropicApiKey,
       })
     : undefined;
@@ -145,6 +154,7 @@ export function createCore(
     applicationStatusService,
     scraperService,
     cvGenerator,
+    coverLetterGenerator,
     databasePath: config.databasePath,
   });
 }

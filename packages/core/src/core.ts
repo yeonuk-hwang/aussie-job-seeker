@@ -9,6 +9,7 @@ import type { SearchUrlInput } from "./services/search-url.service";
 import type { ScrapeResult } from "./services/scraper.service";
 import { LogLevel } from "./types";
 import type { CVGenerator, CVGenerationOptions, CVGenerationResult } from "./cv";
+import type { CoverLetterGenerator, CoverLetterGenerationResult } from "./cv";
 
 export { LogLevel };
 export type { CoreConfig } from "./di/container";
@@ -155,14 +156,34 @@ export class ScrapingFacade {
   }
 }
 
+export interface BothGenerationResult {
+  cv: CVGenerationResult;
+  coverLetter: CoverLetterGenerationResult;
+}
+
 export class CVFacade {
-  constructor(private generator: CVGenerator) {}
+  constructor(
+    private generator: CVGenerator,
+    private coverLetterGenerator?: CoverLetterGenerator,
+  ) {}
 
   async generate(
     jobId: number,
     options?: CVGenerationOptions,
   ): Promise<CVGenerationResult> {
     return this.generator.generate(jobId, options);
+  }
+
+  async generateBoth(
+    jobId: number,
+    options?: CVGenerationOptions,
+  ): Promise<BothGenerationResult> {
+    const cvResult = await this.generator.generate(jobId, options);
+    if (!this.coverLetterGenerator) {
+      throw new Error("CoverLetterGenerator not configured");
+    }
+    const coverLetterResult = await this.coverLetterGenerator.generate(jobId);
+    return { cv: cvResult, coverLetter: coverLetterResult };
   }
 }
 
@@ -180,6 +201,7 @@ export interface CoreDependencies {
   applicationStatusService: ApplicationStatusService;
   scraperService: ScraperService;
   cvGenerator?: CVGenerator;
+  coverLetterGenerator?: CoverLetterGenerator;
   databasePath: string;
 }
 
@@ -201,8 +223,8 @@ export class JobSeekerCore {
     this.applicationStatuses = new ApplicationStatusFacade(deps.applicationStatusService);
     this.scraping = new ScrapingFacade(deps.scraperService);
     this.cv = deps.cvGenerator
-      ? new CVFacade(deps.cvGenerator)
-      : { generate: async () => { throw new Error("CVGenerator not configured"); } } as CVFacade;
+      ? new CVFacade(deps.cvGenerator, deps.coverLetterGenerator)
+      : { generate: async () => { throw new Error("CVGenerator not configured"); }, generateBoth: async () => { throw new Error("CVGenerator not configured"); } } as unknown as CVFacade;
     this.databasePath = deps.databasePath;
   }
 
