@@ -53,7 +53,7 @@ export function EditSearchUrlModal({ initialUrl, initialTitle, onSave, onClose }
         <text fg={COLORS.fg} width={8}>URL:</text>
         <input
           value={url}
-          onChange={setUrl}
+          onInput={setUrl}
           placeholder="https://..."
           width={50}
           focused={focusedField === "url"}
@@ -67,7 +67,7 @@ export function EditSearchUrlModal({ initialUrl, initialTitle, onSave, onClose }
         <text fg={COLORS.fg} width={8}>Title:</text>
         <input
           value={title}
-          onChange={setTitle}
+          onInput={setTitle}
           placeholder="Optional title..."
           width={50}
           focused={focusedField === "title"}

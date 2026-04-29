@@ -1,5 +1,6 @@
 import { useState, useCallback, forwardRef, useImperativeHandle, useLayoutEffect } from "react";
 import { useTerminalDimensions } from "@opentui/react";
+import { spawn } from "child_process";
 import { useCore } from "../context/CoreContext.js";
 import { useSearchUrls } from "../hooks/useSearchUrls.js";
 import { COLORS } from "../lib/constants.js";
@@ -38,6 +39,8 @@ export interface SearchUrlTabHandle {
   deleteUrl: () => Promise<void>;
   scrapeSelected: () => Promise<void>;
   scrapeAll: () => Promise<void>;
+  openUrl: () => void;
+  refresh: () => Promise<void>;
   getSelectedUrl: () => { id: number; url: string; title: string | null; platform: string; enabled: boolean } | null;
   moveDown: () => void;
   moveUp: () => void;
@@ -146,9 +149,26 @@ export const SearchUrlTab = forwardRef<SearchUrlTabHandle, SearchUrlTabProps>(
           url: url.url,
           title: url.title ?? null,
           platform: url.platform,
-          enabled: url.enabled,
+          enabled: !!url.enabled,
         };
       },
+      openUrl: () => {
+        const url = urls[selectedIndex];
+        if (!url) return;
+        const command =
+          process.platform === "darwin"
+            ? "open"
+            : process.platform === "win32"
+              ? "start"
+              : "xdg-open";
+        const proc = spawn(command, [url.url], {
+          stdio: "ignore",
+          detached: true,
+        });
+        proc.unref();
+        onNotification(`Opened ${url.url}`);
+      },
+      refresh,
       moveDown: () => setSelectedIndex((i) => clampIndex(i + 1)),
       moveUp: () => setSelectedIndex((i) => clampIndex(i - 1)),
       pageDown: (pageSize: number) =>

@@ -59,14 +59,20 @@ export class SearchUrlService {
       const urls = await this.repository.getAllSearchUrls();
       this.logger.info("Retrieved search URLs", { count: urls.length });
       
-      return urls.map((url) => ({
-        id: url.id!,
-        title: url.title,
-        url: url.url,
-        platform: url.platform,
-        enabled: url.enabled ?? true,
-        createdAt: url.created_at || new Date(),
-      }));
+      return urls
+        .map((url) => ({
+          id: url.id!,
+          title: url.title,
+          url: url.url,
+          platform: url.platform,
+          enabled: url.enabled ?? true,
+          createdAt: url.created_at || new Date(),
+        }))
+        .sort((a, b) => {
+          const platformCmp = a.platform.localeCompare(b.platform);
+          if (platformCmp !== 0) return platformCmp;
+          return (a.title || "").localeCompare(b.title || "");
+        });
     } catch (error) {
       this.logger.error("Failed to list search URLs", error);
       throw error;

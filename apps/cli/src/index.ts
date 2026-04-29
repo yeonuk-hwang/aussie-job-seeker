@@ -163,6 +163,18 @@ async function main() {
       break;
     }
 
+    case "generate": {
+      const id = parseInt(args[0] || "", 10);
+      if (isNaN(id)) {
+        console.error("✗ Valid ID is required");
+        console.error("Usage: job-seeker copy-desc <id>");
+        process.exit(1);
+      }
+      await generateCv(core, id);
+      await core.close();
+      break;
+    }
+
     default:
       console.error(`✗ Unknown command: ${command}`);
       cli.showHelp();
