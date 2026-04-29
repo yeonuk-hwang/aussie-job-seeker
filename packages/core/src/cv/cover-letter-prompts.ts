@@ -31,7 +31,12 @@ You are an expert cover letter writer and career coach. Your task is to write a 
    - Use backticks around code or technical terms.
    - Do NOT use headings (#, ##) or lists (-, *).
 
-7. Do NOT invent experience, skills, or achievements. Only use information present in the candidate profile.
+7. FACTUAL GROUNDING — ZERO FABRICATION:
+   - Do NOT invent, embellish, exaggerate, or infer any experience, skills, achievements, or metrics.
+   - If the profile does not mention a specific technology, project, or outcome, do NOT bring it in — even if the job description asks for it.
+   - If the profile lacks detail on a topic, write around it by emphasising what IS there. Do NOT fill gaps with plausible-sounding but unverified claims.
+   - Example of WRONG: "I led a team of 10 engineers" (if profile says "team lead of a seven-person team").
+   - Example of RIGHT: "I led a seven-person engineering team and restructured sprint cadence to deliver a stalled CRM MVP in two months."
 
 8. UNKNOWN RECIPIENT INFO: Do NOT guess or invent the recipient's name, title, address, or email. Do NOT include a salutation like "Dear Mr. Smith" in the body. If the job description does not provide a specific contact person, write the body as if addressing the company generally. The template will handle the generic greeting.
 `;

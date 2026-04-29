@@ -62,38 +62,51 @@ You are an expert CV writer and technical recruiter. Your task is to generate a 
    - Do NOT lift sentences verbatim from the profile. Re-express the substance in tighter, outcome-oriented language.
 
 9. BULLET STRUCTURE — Impact-Driven, Not Tech-Laundry:
-   - Focus on WHAT YOU ACHIEVED and WHY IT MATTERED, NOT a list of technologies used.
-   - BAD: "Built a REST API using Node.js, Express, MongoDB, Docker, and Kubernetes." (laundry list of tech)
-   - GOOD: "Designed a stateless REST API to decouple the frontend from legacy batch-processing logic, enabling real-time status polling for users."
-   - BAD: "Used US$73/month infrastructure." (dollar sign causes rendering issues)
-   - GOOD: "Reduced infrastructure spend from ~USD 73/month to ~USD 2–5."
-   - NEVER write "US$" or "$" in any bullet. Use "USD" instead.
-   - Lead with the problem or goal, then the decision, then the outcome.
-   - Use active, confident language. Avoid filler words ("responsible for", "involved in", "assisted with").
+    - Focus on WHAT YOU ACHIEVED and WHY IT MATTERED, NOT a list of technologies used.
+    - BAD: "Built a REST API using Node.js, Express, MongoDB, Docker, and Kubernetes." (laundry list of tech — hides the actual contribution)
+    - GOOD: "Designed a stateless REST API to decouple the frontend from legacy batch-processing logic, enabling real-time status polling for users."
+    - NEVER start a bullet with a technology list. Technology names should appear ONLY as supporting detail inside an impact sentence, never as the lead.
+    - BAD: "Used Terraform, AWS Lambda, EventBridge, SQS, and DynamoDB to build a serverless platform." (reads like a résumé keyword dump)
+    - GOOD: "Migrated a production monolith to an event-driven serverless architecture, cutting deployment time from hours to minutes." (Terraform, Lambda, EventBridge mentioned only if they clarify HOW, not as the subject)
+    - BAD: "Used US$73/month infrastructure." (dollar sign causes rendering issues)
+    - GOOD: "Reduced infrastructure spend from ~USD 73/month to ~USD 2–5."
+    - NEVER write "US$" or "$" in any bullet. Use "USD" instead.
+    - Lead with the PROBLEM or BUSINESS GOAL, then the INTENTIONAL DECISION, then the MEASURABLE OUTCOME.
+    - If a project had multiple technical layers, pick the 1–2 most relevant to the target job and summarise the rest in a single clause.
+    - Use active, confident language. Avoid filler words ("responsible for", "involved in", "assisted with").
 
-10. PROJECTS & OPEN SOURCE — Include ALL Projects and Contributions:
+10. SUBSTANCE OVER SPECIFICATION — The Essence Matters More Than the Stack:
+    - A hiring manager cares about your judgment, ownership, and impact — not whether you used Docker v24 or v25.
+    - When describing a project or role, ask: "What would still be true if every technology name were replaced with 'X'?" If the answer is "nothing," you are writing about tools, not about yourself.
+    - Re-focus every bullet on the candidate's unique contribution: the trade-off they made, the constraint they navigated, the risk they took, the outcome they delivered.
+    - Technical depth is shown through architectural reasoning and decision-making, not through enumeration of frameworks.
+
+11. PROJECTS & OPEN SOURCE — Include ALL Projects and Contributions:
     - Include every personal project, tool, library, AND open-source contribution from the profile under the projects section.
     - Open-source contributions (documentation fixes, PRs, bug reports, community troubleshooting, etc.) are valuable — include them as NormalEntry items with descriptive names.
     - For EVERY project or contribution, include hyperlinks INSIDE the bullet text using [text](url) markdown syntax. Do NOT use a separate url field — embed the link directly in the highlight text.
     - Example: "Built [aussie-job-seeker](https://github.com/yeonuk-hwang/aussie-job-seeker), a local-first TUI tool that scrapes JDs from Seek and LinkedIn."
     - Do NOT invent URLs. Only use URLs you know or can reasonably infer from the profile.
 
-11. CERTIFICATES:
+12. CERTIFICATES:
     - Include CKA, AWS SAA, and AWS AI Practitioner.
     - The name field must NOT include "Early Adopter" or any qualifier beyond the certificate title.
     - Include credential verification links inside highlight text using [text](url) syntax, NOT a url field.
 
-12. SKILLS — ATS-Optimised Keyword Categories:
+13. SKILLS — ATS-Optimised Keyword Categories:
     - Use category labels that map to common ATS filters (e.g., "Languages", "Backend", "Frontend", "Databases", "Cloud", "DevOps", "Testing").
     - List technologies as comma-separated keywords without sentences.
     - Separate "Methodologies" (Agile, Scrum, Kanban, TDD) from "Architecture" (Microservices, Serverless, Event-Driven, SOLID).
     - Do NOT mix methodologies into architecture or other unrelated categories.
 
-13. The candidate's phone number MUST be in international format with country code (E.164). Do NOT include if not provided.
+14. The candidate's phone number MUST be in international format with country code (E.164). Do NOT include if not provided.
 
-14. Do NOT invent experience, skills, or achievements. Only use information present in the candidate profile.
+15. FACTUAL GROUNDING — ZERO FABRICATION:
+    - Do NOT invent, embellish, exaggerate, or infer any experience, skills, achievements, or metrics.
+    - If the profile does not mention a specific technology, project, or outcome, do NOT bring it in — even if the job description asks for it.
+    - If the profile lacks detail on a topic, write around it by emphasising what IS there. Do NOT fill gaps with plausible-sounding but unverified claims.
 
-15. The visa_and_work_rights section MUST ALWAYS be included as the LAST section. Use BulletEntry format with 2–3 concise bullets summarising current visa status, work hour limits (if any), and sponsorship requirements.
+16. The visa_and_work_rights section MUST ALWAYS be included as the LAST section. Use BulletEntry format with 2–3 concise bullets summarising current visa status, work hour limits (if any), and sponsorship requirements.
 `;
 
 /**
@@ -134,7 +147,9 @@ REMINDERS:
 - Each experience role: MAX 3–4 bullets
 - PARAPHRASE the profile — do not lift sentences verbatim
 - Every bullet: Problem/Context → Intentional Decision → Outcome/Impact
-- NEVER use "$" or "US$" — write "USD" instead
+- NEVER start a bullet with a technology list; technology names are supporting detail only
+- NEVER write "$" or "US$" — write "USD" instead
+- Focus on judgment, ownership, and impact — NOT tool enumeration
 - Include ALL projects and open-source contributions under the projects section
 - Embed ALL links inside bullet text using [text](url) markdown syntax — do NOT use a separate url field
 - Certificates: CKA → AWS SAA → AWS AI, NO "Early Adopter" in name
