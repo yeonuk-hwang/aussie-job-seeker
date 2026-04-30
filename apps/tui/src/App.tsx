@@ -449,7 +449,10 @@ function AppInner() {
     }
 
     if (key.name === "c" && (activeTab === "jobs" || activeTab === "applied")) {
-      handleGenerateBoth();
+      // Defer to next tick so OpenTUI's keyboard handler returns immediately.
+      // Child processes (claude, rendercv, typst) may alter terminal settings;
+      // running them inside the keypress handler can break arrow-key input.
+      setTimeout(() => void handleGenerateBoth(), 0);
       return;
     }
 
