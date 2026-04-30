@@ -182,7 +182,7 @@ export class CVGenerator {
         // Rename PDF to {Name}_{Company}.pdf
         const sanitizedName = this.sanitizeFilename(profile.header.name);
         const sanitizedCompany = this.sanitizeFilename(job.company_name || "Unknown");
-        const targetPdfName = `${sanitizedName}_${sanitizedCompany}.pdf`;
+        const targetPdfName = `${sanitizedName}_${sanitizedCompany}_CV.pdf`;
         const targetPdfPath = join(outputDir, targetPdfName);
         if (pdfPath !== targetPdfPath) {
           renameSync(pdfPath, targetPdfPath);
