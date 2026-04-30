@@ -145,8 +145,12 @@ export class CoverLetterGenerator {
 ${bodyTypst}`;
 
     // 7. Write .typ and compile directly (no typst init needed)
-    const typPath = join(outputDir, "cover-letter.typ");
-    const pdfPath = join(outputDir, "cover-letter.pdf");
+    const sanitizedName = this.cvGenerator.sanitizeFilename(profile.header.name);
+    const sanitizedCompany = this.cvGenerator.sanitizeFilename(job.company_name || "Unknown");
+    const baseName = `${sanitizedName}_${sanitizedCompany}`;
+
+    const typPath = join(outputDir, `${baseName}_Cover_Letter.typ`);
+    const pdfPath = join(outputDir, `${baseName}_Cover_Letter.pdf`);
 
     writeFileSync(typPath, typstContent, "utf-8");
     this.logger.info("cover-letter.typ written", { typPath });

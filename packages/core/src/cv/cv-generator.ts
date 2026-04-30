@@ -1,5 +1,5 @@
 import { readFileSync } from "fs";
-import { writeFileSync, mkdirSync } from "fs";
+import { writeFileSync, mkdirSync, renameSync } from "fs";
 import { join } from "path";
 import { $ } from "bun";
 import type { Job } from "../schema/index.js";
@@ -178,6 +178,18 @@ export class CVGenerator {
 
       try {
         pdfPath = await this.runRenderCV(yamlPath, outputDir);
+
+        // Rename PDF to {Name}_{Company}.pdf
+        const sanitizedName = this.sanitizeFilename(profile.header.name);
+        const sanitizedCompany = this.sanitizeFilename(job.company_name || "Unknown");
+        const targetPdfName = `${sanitizedName}_${sanitizedCompany}.pdf`;
+        const targetPdfPath = join(outputDir, targetPdfName);
+        if (pdfPath !== targetPdfPath) {
+          renameSync(pdfPath, targetPdfPath);
+          this.logger.info("PDF renamed", { from: pdfPath, to: targetPdfPath });
+          pdfPath = targetPdfPath;
+        }
+
         this.logger.info("rendercv succeeded", { attempt: rendercvAttempts, pdfPath });
         break; // Success
       } catch (error) {
