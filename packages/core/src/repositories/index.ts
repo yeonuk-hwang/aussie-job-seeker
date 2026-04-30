@@ -12,3 +12,7 @@ export {
   SQLiteApplicationStatusRepository,
   type ApplicationStatusRepository,
 } from "./application-status-repository";
+export {
+  SQLiteGeneratedDocRepository,
+  type GeneratedDocRepository,
+} from "./generated-doc-repository";

@@ -162,7 +162,7 @@ ${bodyTypst}`;
       compileAttempts++;
       this.logger.info("Compiling cover letter", { attempt: compileAttempts, maxRetries: this.maxRetries + 1 });
 
-      const compileResult = await $`typst compile ${typPath} ${pdfPath}`.quiet().nothrow();
+      const compileResult = await spawnQuiet(["typst", "compile", typPath, pdfPath]);
 
       if (compileResult.exitCode === 0) {
         this.logger.info("Cover letter compiled successfully", { pdfPath, attempts: compileAttempts });

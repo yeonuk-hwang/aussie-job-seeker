@@ -3,8 +3,9 @@ import type { JobService } from "./services/job.service";
 import type { ExcludedCompanyService } from "./services/excluded-company.service";
 import type { JobApplicationService } from "./services/job-application.service";
 import type { ApplicationStatusService } from "./services/application-status.service";
+import type { GeneratedDocService } from "./services/generated-doc.service";
 import type { ScraperService } from "./services/scraper.service";
-import type { SearchUrl, Job, ExcludedCompany, ApplicationStatus } from "./schema";
+import type { SearchUrl, Job, ExcludedCompany, ApplicationStatus, GeneratedDoc } from "./schema";
 import type { SearchUrlInput } from "./services/search-url.service";
 import type { ScrapeResult } from "./services/scraper.service";
 import { LogLevel } from "./types";
@@ -156,6 +157,41 @@ export class ScrapingFacade {
   }
 }
 
+export class GeneratedDocFacade {
+  constructor(private service: GeneratedDocService) {}
+
+  async record(
+    jobId: number,
+    outputDir: string,
+    cvPdfPath: string,
+    cvYamlPath: string,
+    coverLetterPdfPath: string,
+    coverLetterTypPath: string,
+  ): Promise<GeneratedDoc> {
+    return this.service.record(jobId, outputDir, cvPdfPath, cvYamlPath, coverLetterPdfPath, coverLetterTypPath);
+  }
+
+  async getByJobId(jobId: number): Promise<GeneratedDoc | null> {
+    return this.service.getByJobId(jobId);
+  }
+
+  async listAll(): Promise<GeneratedDoc[]> {
+    return this.service.listAll();
+  }
+
+  async deleteById(id: number): Promise<void> {
+    return this.service.deleteById(id);
+  }
+
+  async deleteByJobId(jobId: number): Promise<void> {
+    return this.service.deleteByJobId(jobId);
+  }
+
+  async clearAll(): Promise<void> {
+    return this.service.clearAll();
+  }
+}
+
 export interface BothGenerationResult {
   cv: CVGenerationResult;
   coverLetter: CoverLetterGenerationResult;
@@ -201,6 +237,7 @@ export interface CoreDependencies {
   excludedCompanyService: ExcludedCompanyService;
   jobApplicationService: JobApplicationService;
   applicationStatusService: ApplicationStatusService;
+  generatedDocService: GeneratedDocService;
   scraperService: ScraperService;
   cvGenerator?: CVGenerator;
   coverLetterGenerator?: CoverLetterGenerator;
@@ -213,6 +250,7 @@ export class JobSeekerCore {
   excludedCompanies: ExcludedCompanyFacade;
   jobApplications: JobApplicationFacade;
   applicationStatuses: ApplicationStatusFacade;
+  generatedDocs: GeneratedDocFacade;
   scraping: ScrapingFacade;
   cv: CVFacade;
   private databasePath: string;
@@ -223,6 +261,7 @@ export class JobSeekerCore {
     this.excludedCompanies = new ExcludedCompanyFacade(deps.excludedCompanyService);
     this.jobApplications = new JobApplicationFacade(deps.jobApplicationService);
     this.applicationStatuses = new ApplicationStatusFacade(deps.applicationStatusService);
+    this.generatedDocs = new GeneratedDocFacade(deps.generatedDocService);
     this.scraping = new ScrapingFacade(deps.scraperService);
     this.cv = deps.cvGenerator
       ? new CVFacade(deps.cvGenerator, deps.coverLetterGenerator)

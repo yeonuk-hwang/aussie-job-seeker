@@ -132,6 +132,22 @@ export const jobApplications = sqliteTable("job_applications", {
   ),
 });
 
+export const generatedDocs = sqliteTable("generated_docs", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  job_id: integer("job_id").notNull(),
+  output_dir: text("output_dir").notNull(),
+  cv_pdf_path: text("cv_pdf_path"),
+  cv_yaml_path: text("cv_yaml_path"),
+  cover_letter_pdf_path: text("cover_letter_pdf_path"),
+  cover_letter_typ_path: text("cover_letter_typ_path"),
+  generated_at: integer("generated_at", { mode: "timestamp" }).$defaultFn(
+    () => new Date(),
+  ),
+  created_at: integer("created_at", { mode: "timestamp" }).$defaultFn(
+    () => new Date(),
+  ),
+});
+
 // Export types
 export type Job = typeof jobs.$inferSelect;
 export type NewJob = typeof jobs.$inferInsert;
@@ -145,6 +161,8 @@ export type ApplicationStatus = typeof applicationStatuses.$inferSelect;
 export type NewApplicationStatus = typeof applicationStatuses.$inferInsert;
 export type JobApplication = typeof jobApplications.$inferSelect;
 export type NewJobApplication = typeof jobApplications.$inferInsert;
+export type GeneratedDoc = typeof generatedDocs.$inferSelect;
+export type NewGeneratedDoc = typeof generatedDocs.$inferInsert;
 
 // Work type enum
 export type WorkType = "FULL_TIME" | "PART_TIME" | "CONTRACT" | "CASUAL";

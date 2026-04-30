@@ -286,7 +286,7 @@ export class CVGenerator {
 
     const stdout = result.stdout;
     const pdfMatch = stdout.match(/([\w_]+_CV\.pdf)/);
-    if (pdfMatch) {
+    if (pdfMatch?.[1]) {
       return join(outputDir, pdfMatch[1]);
     }
 
@@ -319,7 +319,7 @@ export class CVGenerator {
     return join(import.meta.dir, "designs", `${theme}.yaml`);
   }
 
-  private sanitizeFilename(input: string): string {
+  sanitizeFilename(input: string): string {
     return input
       .replace(/[^a-zA-Z0-9\s-]/g, "")
       .trim()

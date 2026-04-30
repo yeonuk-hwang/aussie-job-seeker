@@ -50,6 +50,13 @@
       "when": 1777271506054,
       "tag": "0006_outgoing_landau",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1777547699368,
+      "tag": "0007_lame_hellfire_club",
+      "breakpoints": true
     }
   ]
 }

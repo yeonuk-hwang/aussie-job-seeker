@@ -1,21 +1,26 @@
-import { useState, useCallback, forwardRef, useImperativeHandle, useMemo } from "react";
-import { useGeneratedDocs } from "../context/GeneratedDocsContext.js";
+import { useState, useCallback, forwardRef, useImperativeHandle, useEffect } from "react";
+import { useCore } from "../context/CoreContext.js";
 import { COLORS } from "../lib/constants.js";
-import type { GeneratedDocument } from "../types/generated.js";
+import { formatStatus } from "../lib/format.js";
+import type { Job, GeneratedDoc } from "@aussie-job-seeker/core";
 
 export interface GeneratedDocsTabHandle {
+  getSelectedDoc: () => { doc: GeneratedDoc | null; job: Job | null };
+  openUrl: () => void;
+  openOutputDir: () => void;
+  applyJob: () => Promise<void>;
+  regenerate: () => void;
+  loadDocs: () => Promise<void>;
   moveDown: () => void;
   moveUp: () => void;
   pageDown: (pageSize: number) => void;
   pageUp: (pageSize: number) => void;
   goToTop: () => void;
   goToBottom: () => void;
-  openSelected: () => void;
-  deleteSelected: () => void;
 }
 
-function formatDate(ts: number): string {
-  const d = new Date(ts);
+function formatDate(ts: number | Date): string {
+  const d = ts instanceof Date ? ts : new Date(ts);
   return d.toLocaleString("en-US", {
     month: "short",
     day: "numeric",
@@ -37,47 +42,111 @@ function openPath(path: string) {
 
 export const GeneratedDocsTab = forwardRef<GeneratedDocsTabHandle, { onNotification: (msg: string) => void }>(
   function GeneratedDocsTab({ onNotification }, ref) {
-    const { documents, removeDocument, clearDocuments } = useGeneratedDocs();
+    const core = useCore();
+    const [docs, setDocs] = useState<GeneratedDoc[]>([]);
     const [selectedIndex, setSelectedIndex] = useState(0);
+    const [selectedJob, setSelectedJob] = useState<Job | null>(null);
+
+    const loadDocs = useCallback(async () => {
+      if (!core) return;
+      const all = await core.generatedDocs.listAll();
+      setDocs(all);
+    }, [core]);
+
+    // Load on mount
+    useEffect(() => {
+      loadDocs();
+    }, [loadDocs]);
 
     const clampIndex = useCallback(
-      (idx: number) => Math.max(0, Math.min(documents.length - 1, idx)),
-      [documents.length],
+      (idx: number) => Math.max(0, Math.min(docs.length - 1, idx)),
+      [docs.length],
     );
 
-    const selectedDoc = documents[selectedIndex] || null;
+    const selectedDoc = docs[selectedIndex] || null;
+
+    // Fetch the actual Job from DB whenever selection changes
+    useEffect(() => {
+      if (!selectedDoc?.job_id || !core) {
+        setSelectedJob(null);
+        return;
+      }
+      core.jobs.getById(selectedDoc.job_id).then((job) => {
+        setSelectedJob(job);
+      });
+    }, [selectedDoc?.job_id, core]);
 
     useImperativeHandle(ref, () => ({
+      getSelectedDoc: () => ({ doc: selectedDoc, job: selectedJob }),
+      openUrl: () => {
+        if (selectedJob?.url) {
+          openPath(selectedJob.url);
+          onNotification(`Opened ${selectedJob.position}`);
+        } else {
+          onNotification("No URL available");
+        }
+      },
+      openOutputDir: () => {
+        if (selectedDoc?.output_dir) {
+          openPath(selectedDoc.output_dir);
+          onNotification(`Opened ${selectedDoc.output_dir}`);
+        } else {
+          onNotification("No output directory");
+        }
+      },
+      applyJob: async () => {
+        if (!selectedJob?.id || !core) {
+          onNotification("No job selected");
+          return;
+        }
+        try {
+          const current = await core.jobApplications.getCurrentStatus(selectedJob.id);
+          if (!current) {
+            await core.jobApplications.transitionStatus(selectedJob.id, "applied");
+            onNotification(`Applied to ${selectedJob.position}`);
+          } else {
+            onNotification(`Already applied: ${current}`);
+          }
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : String(err);
+          onNotification(`Apply failed: ${msg}`);
+        }
+      },
+      regenerate: () => {
+        if (!selectedJob?.id || !core) {
+          onNotification("No job selected");
+          return;
+        }
+        onNotification(`Regenerating for ${selectedJob.position}…`);
+        core.cv
+          .generateBoth(selectedJob.id)
+          .then(async (result) => {
+            await core.generatedDocs.record(
+              selectedJob.id,
+              result.cv.outputDir,
+              result.cv.pdfPath,
+              result.cv.yamlPath,
+              result.coverLetter.pdfPath,
+              result.coverLetter.typPath,
+            );
+            await loadDocs();
+            onNotification(`Regenerated: ${selectedJob.position}`);
+          })
+          .catch((err) => {
+            const msg = err instanceof Error ? err.message : String(err);
+            onNotification(`Regenerate failed: ${msg}`);
+          });
+      },
+      loadDocs,
       moveDown: () => setSelectedIndex((i) => clampIndex(i + 1)),
       moveUp: () => setSelectedIndex((i) => clampIndex(i - 1)),
       pageDown: (pageSize: number) => setSelectedIndex((i) => clampIndex(i + pageSize)),
       pageUp: (pageSize: number) => setSelectedIndex((i) => clampIndex(i - pageSize)),
       goToTop: () => setSelectedIndex(0),
       goToBottom: () => setSelectedIndex(clampIndex(99999)),
-      openSelected: () => {
-        if (!selectedDoc) {
-          onNotification("No document selected");
-          return;
-        }
-        openPath(selectedDoc.outputDir);
-        onNotification(`Opened ${selectedDoc.outputDir}`);
-      },
-      deleteSelected: () => {
-        if (!selectedDoc) {
-          onNotification("No document selected");
-          return;
-        }
-        removeDocument(selectedDoc.id);
-        setSelectedIndex((i) => clampIndex(i));
-        onNotification("Removed from list");
-      },
     }));
 
-    const maxCompanyLen = useMemo(() => {
-      return documents.reduce((max, d) => Math.max(max, d.companyName.length), 0);
-    }, [documents]);
-
-    if (documents.length === 0) {
+    if (docs.length === 0) {
       return (
         <box flexGrow={1} justifyContent="center" alignItems="center">
           <text fg={COLORS.muted}>No generated documents yet. Press 'c' on a job to generate CV & Cover Letter.</text>
@@ -87,16 +156,16 @@ export const GeneratedDocsTab = forwardRef<GeneratedDocsTabHandle, { onNotificat
 
     return (
       <box flexDirection="row" flexGrow={1}>
+        {/* Left: doc list */}
         <box width="50%" flexDirection="column">
           <box paddingX={1} height={1}>
             <text fg={COLORS.primary} bold>
-              Generated Documents: {documents.length}
+              Generated Documents: {docs.length}
             </text>
           </box>
           <box flexDirection="column" flexGrow={1}>
-            {documents.map((doc, idx) => {
+            {docs.map((doc, idx) => {
               const isSelected = idx === selectedIndex;
-              const companyPadded = doc.companyName.padEnd(maxCompanyLen, " ");
               return (
                 <box
                   key={doc.id}
@@ -108,7 +177,7 @@ export const GeneratedDocsTab = forwardRef<GeneratedDocsTabHandle, { onNotificat
                     fg={isSelected ? COLORS.selectionFg : COLORS.fg}
                     bold={isSelected}
                   >
-                    {companyPadded}  {doc.jobTitle.padEnd(30, " ")}  {formatDate(doc.generatedAt)}
+                    {String(doc.job_id).padStart(4, " ")}  {(selectedJob?.company_name || "Unknown").padEnd(20, " ")}  {(selectedJob?.position || "Unknown").padEnd(35, " ").substring(0, 35)}  {formatDate(doc.generated_at)}
                   </text>
                 </box>
               );
@@ -116,49 +185,50 @@ export const GeneratedDocsTab = forwardRef<GeneratedDocsTabHandle, { onNotificat
           </box>
         </box>
 
-        {selectedDoc && (
-          <box width="50%" flexDirection="column" paddingX={1}>
-            <box height={1} marginBottom={1}>
-              <text fg={COLORS.primary} bold>
-                {selectedDoc.jobTitle}
-              </text>
-            </box>
-            <box height={1}>
-              <text fg={COLORS.muted}>Company: </text>
-              <text fg={COLORS.fg}>{selectedDoc.companyName}</text>
-            </box>
-            <box height={1}>
-              <text fg={COLORS.muted}>Generated: </text>
-              <text fg={COLORS.fg}>{formatDate(selectedDoc.generatedAt)}</text>
-            </box>
-            <box height={1} marginTop={1}>
-              <text fg={COLORS.secondary} bold>CV</text>
-            </box>
-            <box height={1}>
-              <text fg={COLORS.muted}>PDF: </text>
-              <text fg={COLORS.fg}>{selectedDoc.cvPdfPath}</text>
-            </box>
-            <box height={1}>
-              <text fg={COLORS.muted}>YAML: </text>
-              <text fg={COLORS.fg}>{selectedDoc.cvYamlPath}</text>
-            </box>
-            <box height={1} marginTop={1}>
-              <text fg={COLORS.secondary} bold>Cover Letter</text>
-            </box>
-            <box height={1}>
-              <text fg={COLORS.muted}>PDF: </text>
-              <text fg={COLORS.fg}>{selectedDoc.coverLetterPdfPath}</text>
-            </box>
-            <box height={1}>
-              <text fg={COLORS.muted}>YAML: </text>
-              <text fg={COLORS.fg}>{selectedDoc.coverLetterYamlPath}</text>
-            </box>
-            <box height={1} marginTop={1}>
-              <text fg={COLORS.muted}>Output Dir: </text>
-              <text fg={COLORS.success}>{selectedDoc.outputDir}</text>
-            </box>
-          </box>
-        )}
+        {/* Right: preview pane */}
+        <box width="50%" flexDirection="column" paddingX={1}>
+          {selectedDoc && (
+            <>
+              <box height={1} marginBottom={1}>
+                <text fg={COLORS.primary} bold>
+                  {selectedJob?.position || "Unknown"}
+                </text>
+              </box>
+              <box height={1}>
+                <text fg={COLORS.muted}>Company: </text>
+                <text fg={COLORS.fg}>{selectedJob?.company_name || "Unknown"}</text>
+              </box>
+              <box height={1}>
+                <text fg={COLORS.muted}>Generated: </text>
+                <text fg={COLORS.fg}>{formatDate(selectedDoc.generated_at)}</text>
+              </box>
+              {selectedJob && (
+                <box height={1}>
+                  <text fg={COLORS.muted}>Status: </text>
+                  <text fg={COLORS.fg}>{formatStatus(selectedJob)}</text>
+                </box>
+              )}
+              <box height={1} marginTop={1}>
+                <text fg={COLORS.secondary} bold>CV</text>
+              </box>
+              <box height={1}>
+                <text fg={COLORS.muted}>PDF: </text>
+                <text fg={COLORS.fg}>{selectedDoc.cv_pdf_path || "—"}</text>
+              </box>
+              <box height={1} marginTop={1}>
+                <text fg={COLORS.secondary} bold>Cover Letter</text>
+              </box>
+              <box height={1}>
+                <text fg={COLORS.muted}>PDF: </text>
+                <text fg={COLORS.fg}>{selectedDoc.cover_letter_pdf_path || "—"}</text>
+              </box>
+              <box height={1} marginTop={1}>
+                <text fg={COLORS.muted}>Output Dir: </text>
+                <text fg={COLORS.success}>{selectedDoc.output_dir}</text>
+              </box>
+            </>
+          )}
+        </box>
       </box>
     );
   },

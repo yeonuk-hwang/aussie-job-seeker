@@ -4,7 +4,6 @@ import { RGBA, VignetteEffect } from "@opentui/core";
 import { createCore, type JobSeekerCore, type BothGenerationResult } from "@aussie-job-seeker/core";
 import { loadConfig } from "@aussie-job-seeker/config";
 import { CoreContext } from "./context/CoreContext.js";
-import { GeneratedDocsProvider, useGeneratedDocs } from "./context/GeneratedDocsContext.js";
 import { Header } from "./components/Header.js";
 import { StatusBar } from "./components/StatusBar.js";
 import { JobListTab, type JobListTabHandle } from "./components/JobListTab.js";
@@ -20,14 +19,6 @@ import { useExcludedCompanies } from "./hooks/useExcludedCompanies.js";
 import { TABS, type TabId, COLORS } from "./lib/constants.js";
 
 export function App() {
-  return (
-    <GeneratedDocsProvider>
-      <AppInner />
-    </GeneratedDocsProvider>
-  );
-}
-
-function AppInner() {
   const renderer = useRenderer();
   useEffect(() => {
     const fx = new VignetteEffect(0);
@@ -75,8 +66,6 @@ function AppInner() {
   const searchUrlRef = useRef<SearchUrlTabHandle>(null);
   const appliedRef = useRef<AppliedJobsTabHandle>(null);
   const generatedRef = useRef<GeneratedDocsTabHandle>(null);
-
-  const { addDocument, clearDocuments } = useGeneratedDocs();
 
   // Initialize core
   useEffect(() => {
@@ -225,19 +214,16 @@ function AppInner() {
 
       core.cv
         .generateBoth(job.id)
-        .then((result) => {
-          addDocument({
-            id: `${job.id}-${Date.now()}`,
-            jobId: job.id,
-            jobTitle: job.position,
-            companyName: job.company_name || "",
-            generatedAt: Date.now(),
-            cvPdfPath: result.cv.pdfPath,
-            cvYamlPath: result.cv.yamlPath,
-            coverLetterPdfPath: result.coverLetter.pdfPath,
-            coverLetterYamlPath: result.coverLetter.typPath,
-            outputDir: result.cv.outputDir,
-          });
+        .then(async (result) => {
+          await core.generatedDocs.record(
+            job.id,
+            result.cv.outputDir,
+            result.cv.pdfPath,
+            result.cv.yamlPath,
+            result.coverLetter.pdfPath,
+            result.coverLetter.typPath,
+          );
+          generatedRef.current?.loadDocs();
           notify(`Done: ${job.company_name} CV + Cover Letter generated`);
         })
         .catch((err) => {
@@ -252,7 +238,7 @@ function AppInner() {
           });
         });
     },
-    [core, generatingJobIds, addDocument, notify],
+    [core, generatingJobIds, notify],
   );
 
   const handleGenerateBoth = useCallback(() => {
@@ -483,13 +469,23 @@ function AppInner() {
       return;
     }
 
+    if (key.name === "o" && activeTab === "generated") {
+      generatedRef.current?.openUrl();
+      return;
+    }
+
+    if (key.name === "a" && activeTab === "generated") {
+      generatedRef.current?.applyJob();
+      return;
+    }
+
+    if (key.name === "c" && activeTab === "generated") {
+      generatedRef.current?.regenerate();
+      return;
+    }
+
     if (key.name === "d" && activeTab === "generated") {
-      if (key.shift) {
-        clearDocuments();
-        notify("Cleared all generated documents");
-      } else {
-        generatedRef.current?.deleteSelected();
-      }
+      generatedRef.current?.openOutputDir();
       return;
     }
 
@@ -515,7 +511,7 @@ function AppInner() {
         ? "j/k:nav Enter:open e:toggle i:edit n:add d:delete s:scrape ?:help q:quit"
         : activeTab === "applied"
           ? "j/k:nav /:search Enter:url a:status c:generate ?:help q:quit"
-          : "j/k:nav Enter:open d:delete D:clear ?:help q:quit";
+          : "j/k:nav Enter:dir o:url a:apply c:regen d:open-dir ?:help q:quit";
 
   return (
     <CoreContext.Provider value={core}>

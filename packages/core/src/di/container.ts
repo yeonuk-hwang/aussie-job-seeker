@@ -8,12 +8,14 @@ import {
   SQLiteExcludedCompanyRepository,
   SQLiteJobApplicationRepository,
   SQLiteApplicationStatusRepository,
+  SQLiteGeneratedDocRepository,
 } from "../repositories";
 import { SearchUrlService } from "../services/search-url.service";
 import { JobService } from "../services/job.service";
 import { ExcludedCompanyService } from "../services/excluded-company.service";
 import { JobApplicationService } from "../services/job-application.service";
 import { ApplicationStatusService } from "../services/application-status.service";
+import { GeneratedDocService } from "../services/generated-doc.service";
 import { BrowserService } from "../services/browser.service";
 import { JobProcessor } from "../services/job-processor";
 import { ScraperService } from "../services/scraper.service";
@@ -26,6 +28,7 @@ import { CVGenerator, CoverLetterGenerator } from "../cv";
 export interface CoreConfig {
   databasePath: string;
   logLevel?: LogLevel;
+  enableConsole?: boolean;
   browser?: {
     authSessionDir?: string;
   };
@@ -48,7 +51,7 @@ function getDefaultScrapingConfig(): ScraperConfig {
   return {
     navigationTimeout: 45000,
     elementTimeout: 15000,
-    defaultMaxPages: 10,
+    defaultMaxPages: 5,
     delayBetweenRequests: { min: 4000, max: 6000 },
     delayPageLoad: { min: 2000, max: 4000 },
     delayPageNavigation: { min: 3000, max: 5000 },
@@ -68,11 +71,13 @@ export function createCore(
     excludedCompanyRepo?: InstanceType<typeof SQLiteExcludedCompanyRepository>;
     jobApplicationRepo?: InstanceType<typeof SQLiteJobApplicationRepository>;
     applicationStatusRepo?: InstanceType<typeof SQLiteApplicationStatusRepository>;
+    generatedDocRepo?: InstanceType<typeof SQLiteGeneratedDocRepository>;
     searchUrlService?: SearchUrlService;
     jobService?: JobService;
     excludedCompanyService?: ExcludedCompanyService;
     jobApplicationService?: JobApplicationService;
     applicationStatusService?: ApplicationStatusService;
+    generatedDocService?: GeneratedDocService;
     browserService?: BrowserService;
     jobProcessor?: JobProcessor;
     scraperService?: ScraperService;
@@ -80,6 +85,7 @@ export function createCore(
 ): JobSeekerCore {
   // Configure logger
   const logConfig: Parameters<typeof Logger.configure>[0] = {
+    enableConsole: config.enableConsole ?? true,
     enableFile: true,
     logDir: getDefaultLogDir(),
   };
@@ -100,6 +106,8 @@ export function createCore(
     overrides?.jobApplicationRepo ?? new SQLiteJobApplicationRepository(db);
   const applicationStatusRepo =
     overrides?.applicationStatusRepo ?? new SQLiteApplicationStatusRepository(db);
+  const generatedDocRepo =
+    overrides?.generatedDocRepo ?? new SQLiteGeneratedDocRepository(db);
 
   const searchUrlService =
     overrides?.searchUrlService ?? new SearchUrlService(searchUrlRepo);
@@ -111,6 +119,8 @@ export function createCore(
     overrides?.jobApplicationService ?? new JobApplicationService(jobApplicationRepo, jobRepo);
   const applicationStatusService =
     overrides?.applicationStatusService ?? new ApplicationStatusService(applicationStatusRepo);
+  const generatedDocService =
+    overrides?.generatedDocService ?? new GeneratedDocService(generatedDocRepo);
 
   const authSessionDir =
     config.browser?.authSessionDir || getDefaultAuthDir();
@@ -152,6 +162,7 @@ export function createCore(
     excludedCompanyService,
     jobApplicationService,
     applicationStatusService,
+    generatedDocService,
     scraperService,
     cvGenerator,
     coverLetterGenerator,
