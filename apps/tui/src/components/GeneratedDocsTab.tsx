@@ -29,6 +29,32 @@ function formatDate(ts: number | Date): string {
   });
 }
 
+function statusColor(status: string): string {
+  switch (status) {
+    case "generating":
+      return COLORS.warning ?? "yellow";
+    case "completed":
+      return COLORS.success ?? "green";
+    case "failed":
+      return COLORS.error ?? "red";
+    default:
+      return COLORS.muted;
+  }
+}
+
+function statusLabel(status: string): string {
+  switch (status) {
+    case "generating":
+      return "GEN";
+    case "completed":
+      return "OK";
+    case "failed":
+      return "ERR";
+    default:
+      return "?";
+  }
+}
+
 function openPath(path: string) {
   const { spawn } = require("child_process");
   const cmd =
@@ -121,9 +147,8 @@ export const GeneratedDocsTab = forwardRef<GeneratedDocsTabHandle, { onNotificat
         core.cv
           .generateBoth(selectedJob.id)
           .then(async (result) => {
-            await core.generatedDocs.record(
-              selectedJob.id,
-              result.cv.outputDir,
+            await core.generatedDocs.complete(
+              selectedDoc?.id!,
               result.cv.pdfPath,
               result.cv.yamlPath,
               result.coverLetter.pdfPath,
@@ -132,8 +157,12 @@ export const GeneratedDocsTab = forwardRef<GeneratedDocsTabHandle, { onNotificat
             await loadDocs();
             onNotification(`Regenerated: ${selectedJob.position}`);
           })
-          .catch((err) => {
+          .catch(async (err) => {
             const msg = err instanceof Error ? err.message : String(err);
+            if (selectedDoc?.id) {
+              await core.generatedDocs.fail(selectedDoc.id, msg);
+            }
+            await loadDocs();
             onNotification(`Regenerate failed: ${msg}`);
           });
       },
@@ -166,6 +195,8 @@ export const GeneratedDocsTab = forwardRef<GeneratedDocsTabHandle, { onNotificat
           <box flexDirection="column" flexGrow={1}>
             {docs.map((doc, idx) => {
               const isSelected = idx === selectedIndex;
+              const stColor = statusColor(doc.status);
+              const stLabel = statusLabel(doc.status);
               return (
                 <box
                   key={doc.id}
@@ -177,7 +208,15 @@ export const GeneratedDocsTab = forwardRef<GeneratedDocsTabHandle, { onNotificat
                     fg={isSelected ? COLORS.selectionFg : COLORS.fg}
                     bold={isSelected}
                   >
-                    {String(doc.job_id).padStart(4, " ")}  {(selectedJob?.company_name || "Unknown").padEnd(20, " ")}  {(selectedJob?.position || "Unknown").padEnd(35, " ").substring(0, 35)}  {formatDate(doc.generated_at)}
+                    <text fg={stColor} bold>[{stLabel}]</text>
+                    {" "}
+                    {String(doc.job_id).padStart(4, " ")}
+                    {"  "}
+                    {(selectedJob?.company_name || "Unknown").padEnd(18, " ")}
+                    {"  "}
+                    {(selectedJob?.position || "Unknown").padEnd(30, " ").substring(0, 30)}
+                    {"  "}
+                    {formatDate(doc.generated_at)}
                   </text>
                 </box>
               );
@@ -199,12 +238,24 @@ export const GeneratedDocsTab = forwardRef<GeneratedDocsTabHandle, { onNotificat
                 <text fg={COLORS.fg}>{selectedJob?.company_name || "Unknown"}</text>
               </box>
               <box height={1}>
+                <text fg={COLORS.muted}>Status: </text>
+                <text fg={statusColor(selectedDoc.status)} bold>
+                  {selectedDoc.status.toUpperCase()}
+                </text>
+              </box>
+              {selectedDoc.error_message && (
+                <box height={1}>
+                  <text fg={COLORS.muted}>Error: </text>
+                  <text fg={COLORS.error}>{selectedDoc.error_message}</text>
+                </box>
+              )}
+              <box height={1}>
                 <text fg={COLORS.muted}>Generated: </text>
                 <text fg={COLORS.fg}>{formatDate(selectedDoc.generated_at)}</text>
               </box>
               {selectedJob && (
                 <box height={1}>
-                  <text fg={COLORS.muted}>Status: </text>
+                  <text fg={COLORS.muted}>Apply Status: </text>
                   <text fg={COLORS.fg}>{formatStatus(selectedJob)}</text>
                 </box>
               )}

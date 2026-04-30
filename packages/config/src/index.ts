@@ -38,7 +38,7 @@ const configSchema = z.object({
   scraping: z.object({
     navigationTimeout: z.number().default(45000),
     elementTimeout: z.number().default(15000),
-    defaultMaxPages: z.number().default(10),
+    defaultMaxPages: z.number().default(5),
     delayBetweenRequests: delayConfigSchema,
     delayPageLoad: delayConfigSchema.default({ min: 2000, max: 4000 }),
     delayPageNavigation: delayConfigSchema.default({ min: 3000, max: 5000 }),

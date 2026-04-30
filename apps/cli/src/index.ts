@@ -29,6 +29,7 @@ const helpText = `
 
   Other Options
     --title, -t        Title for the search URL (add-url only)
+    --max-pages, -p    Max pages to scrape per URL (default: 5, max: 5)
     --verbose, -v      Enable verbose logging (DEBUG level)
     --help, -h         Show help
     --version          Show version
@@ -38,6 +39,7 @@ const helpText = `
     $ job-seeker list-jobs                # simple table output
     $ job-seeker scrape --verbose
     $ job-seeker scrape 1
+    $ job-seeker scrape --max-pages 3
 `;
 
 const cli = meow(helpText, {
@@ -46,6 +48,10 @@ const cli = meow(helpText, {
     title: {
       type: "string",
       shortFlag: "t",
+    },
+    maxPages: {
+      type: "number",
+      shortFlag: "p",
     },
     verbose: {
       type: "boolean",
@@ -113,12 +119,13 @@ async function main() {
         console.error("✗ Invalid ID(s)");
         process.exit(1);
       }
+      const maxPages = cli.flags.maxPages;
       if (ids.length === 1) {
-        await scrape(core, ids[0]);
+        await scrape(core, ids[0], undefined, maxPages);
       } else if (ids.length > 1) {
-        await scrape(core, undefined, ids);
+        await scrape(core, undefined, ids, maxPages);
       } else {
-        await scrape(core);
+        await scrape(core, undefined, undefined, maxPages);
       }
       break;
     }

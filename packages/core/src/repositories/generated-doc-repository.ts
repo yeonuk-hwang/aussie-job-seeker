@@ -4,7 +4,15 @@ import type { GeneratedDoc, NewGeneratedDoc } from "../schema";
 import { eq, desc } from "drizzle-orm";
 
 export interface GeneratedDocRepository {
-  add(doc: Omit<NewGeneratedDoc, "id" | "created_at">): Promise<GeneratedDoc>;
+  add(doc: Omit<NewGeneratedDoc, "id" | "updated_at">): Promise<GeneratedDoc>;
+  updateStatus(id: number, status: string, errorMessage?: string | null): Promise<void>;
+  updatePaths(
+    id: number,
+    cvPdfPath: string,
+    cvYamlPath: string,
+    coverLetterPdfPath: string,
+    coverLetterTypPath: string,
+  ): Promise<void>;
   getByJobId(jobId: number): Promise<GeneratedDoc | null>;
   getAll(): Promise<GeneratedDoc[]>;
   deleteById(id: number): Promise<void>;
@@ -15,12 +23,42 @@ export interface GeneratedDocRepository {
 export class SQLiteGeneratedDocRepository implements GeneratedDocRepository {
   constructor(private db: ReturnType<typeof drizzle>) {}
 
-  async add(doc: Omit<NewGeneratedDoc, "id" | "created_at">): Promise<GeneratedDoc> {
+  async add(doc: Omit<NewGeneratedDoc, "id" | "updated_at">): Promise<GeneratedDoc> {
     const [saved] = await this.db
       .insert(generatedDocs)
       .values(doc)
       .returning();
     return saved!;
+  }
+
+  async updateStatus(id: number, status: string, errorMessage?: string | null): Promise<void> {
+    await this.db
+      .update(generatedDocs)
+      .set({
+        status: status as any,
+        error_message: errorMessage ?? null,
+        updated_at: new Date(),
+      })
+      .where(eq(generatedDocs.id, id));
+  }
+
+  async updatePaths(
+    id: number,
+    cvPdfPath: string,
+    cvYamlPath: string,
+    coverLetterPdfPath: string,
+    coverLetterTypPath: string,
+  ): Promise<void> {
+    await this.db
+      .update(generatedDocs)
+      .set({
+        cv_pdf_path: cvPdfPath,
+        cv_yaml_path: cvYamlPath,
+        cover_letter_pdf_path: coverLetterPdfPath,
+        cover_letter_typ_path: coverLetterTypPath,
+        updated_at: new Date(),
+      })
+      .where(eq(generatedDocs.id, id));
   }
 
   async getByJobId(jobId: number): Promise<GeneratedDoc | null> {

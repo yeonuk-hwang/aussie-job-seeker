@@ -57,6 +57,13 @@
       "when": 1777547699368,
       "tag": "0007_lame_hellfire_club",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1777550641026,
+      "tag": "0008_magenta_silver_fox",
+      "breakpoints": true
     }
   ]
 }

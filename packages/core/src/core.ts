@@ -160,15 +160,22 @@ export class ScrapingFacade {
 export class GeneratedDocFacade {
   constructor(private service: GeneratedDocService) {}
 
-  async record(
-    jobId: number,
-    outputDir: string,
+  async start(jobId: number, outputDir: string): Promise<GeneratedDoc> {
+    return this.service.start(jobId, outputDir);
+  }
+
+  async complete(
+    id: number,
     cvPdfPath: string,
     cvYamlPath: string,
     coverLetterPdfPath: string,
     coverLetterTypPath: string,
-  ): Promise<GeneratedDoc> {
-    return this.service.record(jobId, outputDir, cvPdfPath, cvYamlPath, coverLetterPdfPath, coverLetterTypPath);
+  ): Promise<void> {
+    return this.service.complete(cvPdfPath, cvYamlPath, coverLetterPdfPath, coverLetterTypPath);
+  }
+
+  async fail(id: number, errorMessage: string): Promise<void> {
+    return this.service.fail(id, errorMessage);
   }
 
   async getByJobId(jobId: number): Promise<GeneratedDoc | null> {
@@ -222,6 +229,10 @@ export class CVFacade {
       this.coverLetterGenerator.generate(jobId),
     ]);
     return { cv: cvResult, coverLetter: coverLetterResult };
+  }
+
+  computeOutputDir(job: Job): string {
+    return this.generator.computeOutputDir(job);
   }
 }
 

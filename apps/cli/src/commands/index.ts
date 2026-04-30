@@ -83,11 +83,11 @@ export async function deleteUrl(core: JobSeekerCore, ids: number[]): Promise<voi
   }
 }
 
-export async function scrape(core: JobSeekerCore, id?: number, ids?: number[]): Promise<void> {
+export async function scrape(core: JobSeekerCore, id?: number, ids?: number[], maxPages?: number): Promise<void> {
   try {
     if (ids !== undefined && ids.length > 0) {
       for (const targetId of ids) {
-        const result = await core.scraping.scrape(targetId);
+        const result = await core.scraping.scrape(targetId, maxPages);
         console.log(`✓ Scraped URL ${targetId}:`);
         console.log(`  Total found: ${result.totalFound}`);
         console.log(`  New jobs: ${result.newJobsCount}`);
@@ -98,7 +98,7 @@ export async function scrape(core: JobSeekerCore, id?: number, ids?: number[]): 
         }
       }
     } else if (id !== undefined) {
-      const result = await core.scraping.scrape(id);
+      const result = await core.scraping.scrape(id, maxPages);
       console.log(`✓ Scraped URL ${id}:`);
       console.log(`  Total found: ${result.totalFound}`);
       console.log(`  New jobs: ${result.newJobsCount}`);
@@ -108,7 +108,7 @@ export async function scrape(core: JobSeekerCore, id?: number, ids?: number[]): 
         result.errors.forEach((e) => console.log(`    - ${e}`));
       }
     } else {
-      const results = await core.scraping.scrapeAllEnabled();
+      const results = await core.scraping.scrapeAllEnabled(maxPages);
       console.log(`✓ Scraped ${results.length} URL(s):`);
       for (const result of results) {
         console.log(`  URL ${result.searchUrlId}: ${result.savedCount}/${result.newJobsCount} jobs saved`);

@@ -1,6 +1,6 @@
 export interface ExcludeCompanyDeps {
   companyName: string;
-  addExcluded: (name: string) => Promise<void>;
+  addExcluded: (name: string) => Promise<unknown>;
   refresh: () => Promise<void>;
   clampIndex: (i: number) => number;
   setSelectedIndex: (fn: (i: number) => number) => void;

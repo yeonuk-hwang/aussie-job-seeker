@@ -77,6 +77,14 @@ export const SearchUrlTab = forwardRef<SearchUrlTabHandle, SearchUrlTabProps>(
       [urls.length],
     );
 
+    // Clamp selectedIndex when urls shrinks or empties
+    useLayoutEffect(() => {
+      setSelectedIndex((current) => {
+        if (urls.length === 0) return 0;
+        return Math.min(current, urls.length - 1);
+      });
+    }, [urls.length]);
+
     useLayoutEffect(() => {
       setScrollOffset((currentOffset) => {
         if (selectedIndex < currentOffset) {
@@ -89,95 +97,99 @@ export const SearchUrlTab = forwardRef<SearchUrlTabHandle, SearchUrlTabProps>(
       });
     }, [selectedIndex, visibleCount]);
 
-    useImperativeHandle(ref, () => ({
-      toggle: async () => {
-        const url = urls[selectedIndex];
-        if (!url) return;
-        try {
-          await core.urls.toggle(url.id);
-          onNotification(`Toggled URL ${url.id}`);
-          await refresh();
-        } catch (err) {
-          onNotification(`Failed: ${err}`);
-        }
-      },
-      deleteUrl: async () => {
-        const url = urls[selectedIndex];
-        if (!url) return;
-        try {
-          await core.urls.delete(url.id);
-          onNotification(`Deleted URL ${url.id}`);
-          await refresh();
-          setSelectedIndex((i) => clampIndex(i));
-        } catch (err) {
-          onNotification(`Failed: ${err}`);
-        }
-      },
-      scrapeSelected: async () => {
-        const url = urls[selectedIndex];
-        if (!url) return;
-        onNotification(`Scraping URL ${url.id}...`);
-        try {
-          const result = await core.scraping.scrape(url.id);
-          onNotification(
-            `Scraped ${url.id}: ${result.savedCount}/${result.newJobsCount} saved`,
-          );
-          await refresh();
-        } catch (err) {
-          onNotification(`Scrape failed: ${err}`);
-        }
-      },
-      scrapeAll: async () => {
-        onNotification("Scraping all enabled URLs...");
-        try {
-          const results = await core.scraping.scrapeAllEnabled();
-          const totalSaved = results.reduce((s, r) => s + r.savedCount, 0);
-          const totalNew = results.reduce((s, r) => s + r.newJobsCount, 0);
-          onNotification(
-            `Scraped ${results.length} URLs: ${totalSaved}/${totalNew} saved`,
-          );
-          await refresh();
-        } catch (err) {
-          onNotification(`Scrape failed: ${err}`);
-        }
-      },
-      getSelectedUrl: () => {
-        const url = urls[selectedIndex];
-        if (!url) return null;
-        return {
-          id: url.id,
-          url: url.url,
-          title: url.title ?? null,
-          platform: url.platform,
-          enabled: !!url.enabled,
-        };
-      },
-      openUrl: () => {
-        const url = urls[selectedIndex];
-        if (!url) return;
-        const command =
-          process.platform === "darwin"
-            ? "open"
-            : process.platform === "win32"
-              ? "start"
-              : "xdg-open";
-        const proc = spawn(command, [url.url], {
-          stdio: "ignore",
-          detached: true,
-        });
-        proc.unref();
-        onNotification(`Opened ${url.url}`);
-      },
-      refresh,
-      moveDown: () => setSelectedIndex((i) => clampIndex(i + 1)),
-      moveUp: () => setSelectedIndex((i) => clampIndex(i - 1)),
-      pageDown: (pageSize: number) =>
-        setSelectedIndex((i) => clampIndex(i + pageSize)),
-      pageUp: (pageSize: number) =>
-        setSelectedIndex((i) => clampIndex(i - pageSize)),
-      goToTop: () => setSelectedIndex(0),
-      goToBottom: () => setSelectedIndex(clampIndex(99999)),
-    }));
+    useImperativeHandle(
+      ref,
+      () => ({
+        toggle: async () => {
+          const url = urls[selectedIndex];
+          if (!url) return;
+          try {
+            await core.urls.toggle(url.id);
+            onNotification(`Toggled URL ${url.id}`);
+            await refresh();
+          } catch (err) {
+            onNotification(`Failed: ${err}`);
+          }
+        },
+        deleteUrl: async () => {
+          const url = urls[selectedIndex];
+          if (!url) return;
+          try {
+            await core.urls.delete(url.id);
+            onNotification(`Deleted URL ${url.id}`);
+            await refresh();
+            setSelectedIndex((i) => clampIndex(i));
+          } catch (err) {
+            onNotification(`Failed: ${err}`);
+          }
+        },
+        scrapeSelected: async () => {
+          const url = urls[selectedIndex];
+          if (!url) return;
+          onNotification(`Scraping URL ${url.id}...`);
+          try {
+            const result = await core.scraping.scrape(url.id);
+            onNotification(
+              `Scraped ${url.id}: ${result.savedCount}/${result.newJobsCount} saved`,
+            );
+            await refresh();
+          } catch (err) {
+            onNotification(`Scrape failed: ${err}`);
+          }
+        },
+        scrapeAll: async () => {
+          onNotification("Scraping all enabled URLs...");
+          try {
+            const results = await core.scraping.scrapeAllEnabled();
+            const totalSaved = results.reduce((s, r) => s + r.savedCount, 0);
+            const totalNew = results.reduce((s, r) => s + r.newJobsCount, 0);
+            onNotification(
+              `Scraped ${results.length} URLs: ${totalSaved}/${totalNew} saved`,
+            );
+            await refresh();
+          } catch (err) {
+            onNotification(`Scrape failed: ${err}`);
+          }
+        },
+        getSelectedUrl: () => {
+          const url = urls[selectedIndex];
+          if (!url) return null;
+          return {
+            id: url.id,
+            url: url.url,
+            title: url.title ?? null,
+            platform: url.platform,
+            enabled: !!url.enabled,
+          };
+        },
+        openUrl: () => {
+          const url = urls[selectedIndex];
+          if (!url) return;
+          const command =
+            process.platform === "darwin"
+              ? "open"
+              : process.platform === "win32"
+                ? "start"
+                : "xdg-open";
+          const proc = spawn(command, [url.url], {
+            stdio: "ignore",
+            detached: true,
+          });
+          proc.unref();
+          onNotification(`Opened ${url.url}`);
+        },
+        refresh,
+        moveDown: () => setSelectedIndex((i) => clampIndex(i + 1)),
+        moveUp: () => setSelectedIndex((i) => clampIndex(i - 1)),
+        pageDown: (pageSize: number) =>
+          setSelectedIndex((i) => clampIndex(i + pageSize)),
+        pageUp: (pageSize: number) =>
+          setSelectedIndex((i) => clampIndex(i - pageSize)),
+        goToTop: () => setSelectedIndex(0),
+        goToBottom: () => setSelectedIndex(clampIndex(99999)),
+      }),
+      [urls, selectedIndex, clampIndex, core, onNotification, refresh],
+    );
 
     if (loading) {
       return (

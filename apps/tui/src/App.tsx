@@ -1,7 +1,7 @@
 import { useState, useCallback, useEffect, useRef } from "react";
 import { useKeyboard, useRenderer, useTerminalDimensions } from "@opentui/react";
 import { RGBA, VignetteEffect } from "@opentui/core";
-import { createCore, type JobSeekerCore, type BothGenerationResult } from "@aussie-job-seeker/core";
+import { createCore, type JobSeekerCore, type Job, type BothGenerationResult } from "@aussie-job-seeker/core";
 import { loadConfig } from "@aussie-job-seeker/config";
 import { CoreContext } from "./context/CoreContext.js";
 import { Header } from "./components/Header.js";
@@ -199,7 +199,7 @@ export function App() {
   const [generatingJobIds, setGeneratingJobIds] = useState<Set<number>>(new Set());
 
   const startGeneration = useCallback(
-    (job: { id: number; position: string; company_name: string | null }) => {
+    (job: Job) => {
       if (!core?.cv) {
         notify("CV generator not configured");
         return;
@@ -212,25 +212,43 @@ export function App() {
       setGeneratingJobIds((prev) => new Set(prev).add(job.id));
       notify(`Generating CV + Cover Letter for ${job.company_name}…`);
 
-      core.cv
-        .generateBoth(job.id)
-        .then(async (result) => {
-          await core.generatedDocs.record(
-            job.id,
-            result.cv.outputDir,
-            result.cv.pdfPath,
-            result.cv.yamlPath,
-            result.coverLetter.pdfPath,
-            result.coverLetter.typPath,
-          );
+      const outputDir = core.cv.computeOutputDir(job);
+
+      core.generatedDocs
+        .start(job.id, outputDir)
+        .then(async (doc) => {
           generatedRef.current?.loadDocs();
-          notify(`Done: ${job.company_name} CV + Cover Letter generated`);
+
+          core.cv
+            .generateBoth(job.id)
+            .then(async (result) => {
+              await core.generatedDocs.complete(
+                doc.id,
+                result.cv.pdfPath,
+                result.cv.yamlPath,
+                result.coverLetter.pdfPath,
+                result.coverLetter.typPath,
+              );
+              generatedRef.current?.loadDocs();
+              notify(`Done: ${job.company_name} CV + Cover Letter generated`);
+            })
+            .catch(async (err) => {
+              const msg = err instanceof Error ? err.message : String(err);
+              await core.generatedDocs.fail(doc.id, msg);
+              generatedRef.current?.loadDocs();
+              notify(`Failed: ${msg}`);
+            })
+            .finally(() => {
+              setGeneratingJobIds((prev) => {
+                const next = new Set(prev);
+                next.delete(job.id);
+                return next;
+              });
+            });
         })
         .catch((err) => {
           const msg = err instanceof Error ? err.message : String(err);
-          notify(`Failed: ${msg}`);
-        })
-        .finally(() => {
+          notify(`Failed to record generation: ${msg}`);
           setGeneratingJobIds((prev) => {
             const next = new Set(prev);
             next.delete(job.id);

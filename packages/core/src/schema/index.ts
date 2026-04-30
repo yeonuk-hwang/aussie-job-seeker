@@ -136,14 +136,16 @@ export const generatedDocs = sqliteTable("generated_docs", {
   id: integer("id").primaryKey({ autoIncrement: true }),
   job_id: integer("job_id").notNull(),
   output_dir: text("output_dir").notNull(),
+  status: text("status", { enum: ["generating", "completed", "failed"] }).notNull().default("generating"),
   cv_pdf_path: text("cv_pdf_path"),
   cv_yaml_path: text("cv_yaml_path"),
   cover_letter_pdf_path: text("cover_letter_pdf_path"),
   cover_letter_typ_path: text("cover_letter_typ_path"),
+  error_message: text("error_message"),
   generated_at: integer("generated_at", { mode: "timestamp" }).$defaultFn(
     () => new Date(),
   ),
-  created_at: integer("created_at", { mode: "timestamp" }).$defaultFn(
+  updated_at: integer("updated_at", { mode: "timestamp" }).$defaultFn(
     () => new Date(),
   ),
 });

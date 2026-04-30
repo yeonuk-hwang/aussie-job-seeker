@@ -27,8 +27,8 @@ export class ScraperService {
     this.logger.info("ScraperService initialized");
   }
 
-  async scrapeById(searchUrlId: number): Promise<ScrapeResult> {
-    this.logger.info("Starting scrape by ID", { searchUrlId });
+  async scrapeById(searchUrlId: number, maxPages?: number): Promise<ScrapeResult> {
+    this.logger.info("Starting scrape by ID", { searchUrlId, maxPages });
 
     const searchUrl = await this.searchUrlRepo.getSearchUrlById(searchUrlId);
     if (!searchUrl) {
@@ -46,11 +46,12 @@ export class ScraperService {
       searchUrl.url,
       searchUrl.platform as Platform,
       searchUrlId,
+      maxPages,
     );
   }
 
-  async scrapeAllEnabled(): Promise<ScrapeResult[]> {
-    this.logger.info("Starting scrape of all enabled URLs");
+  async scrapeAllEnabled(maxPages?: number): Promise<ScrapeResult[]> {
+    this.logger.info("Starting scrape of all enabled URLs", { maxPages });
 
     const enabledUrls = await this.searchUrlRepo.getEnabledSearchUrls();
     this.logger.info("Found enabled URLs to scrape", {
@@ -78,6 +79,7 @@ export class ScraperService {
           url.url,
           url.platform as Platform,
           url.id!,
+          maxPages,
         );
         results.push(result);
         this.logger.info(
@@ -116,11 +118,13 @@ export class ScraperService {
     url: string,
     platform: Platform,
     searchUrlId: number,
+    maxPages?: number,
   ): Promise<ScrapeResult> {
     this.logger.info("Starting scrape with session", {
       url,
       platform,
       searchUrlId,
+      maxPages,
     });
 
     const errors: string[] = [];
@@ -135,9 +139,16 @@ export class ScraperService {
     const scraper = createScraper(platform, page, this.scraperConfig);
     await this.browserService.ensureLoggedIn(platform, scraper);
 
+    const effectiveMaxPages = Math.min(
+      maxPages ?? this.scraperConfig.defaultMaxPages,
+      5,
+    );
+
     try {
-      this.logger.info("Starting search results scraping", { url });
-      const result = await scraper.scrapeSearchResults(url);
+      this.logger.info("Starting search results scraping", { url, effectiveMaxPages });
+      const result = await scraper.scrapeSearchResults(url, {
+        maxPages: effectiveMaxPages,
+      });
 
       if (result.errors.length > 0) {
         this.logger.warn("Errors during search results scraping", {
