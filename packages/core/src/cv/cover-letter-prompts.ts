@@ -93,5 +93,5 @@ ${originalBody}
 
 ---
 
-Output ONLY the corrected body paragraphs as plain text. Do not include any other content. Do not wrap in markdown code fences.`;
+Output ONLY the corrected body paragraphs as plain text. Do NOT include any explanation of what was wrong, how you fixed it, or any other commentary. Do not wrap in markdown code fences.`;
 }

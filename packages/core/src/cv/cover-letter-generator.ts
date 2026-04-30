@@ -265,6 +265,8 @@ ${fixedBodyTypst}`;
 
   private cleanOutput(raw: string): string {
     let cleaned = raw.trim();
+
+    // Strip leading code fences
     if (cleaned.startsWith("```")) {
       const firstNewline = cleaned.indexOf("\n");
       if (firstNewline !== -1) {
@@ -276,7 +278,21 @@ ${fixedBodyTypst}`;
     if (cleaned.endsWith("```")) {
       cleaned = cleaned.slice(0, cleaned.lastIndexOf("```")).trim();
     }
-    return cleaned;
+
+    // Strip explanatory prefixes that sometimes leak from fix prompts
+    // e.g. "The error is caused by..." or "Replacing X with Y fixes it."
+    const explanationPatterns = [
+      /^The error is caused by[\s\S]*?\.(\n\n|\n|$)/i,
+      /^Replacing[\s\S]*?fixes it\.(\n\n|\n|$)/i,
+      /^To fix this[\s\S]*?\.(\n\n|\n|$)/i,
+      /^Here's the corrected[\s\S]*?:(\n\n|\n|$)/i,
+      /^Fixed text:(\n\n|\n|$)/i,
+    ];
+    for (const pattern of explanationPatterns) {
+      cleaned = cleaned.replace(pattern, "");
+    }
+
+    return cleaned.trim();
   }
 
   /**
@@ -315,9 +331,10 @@ ${fixedBodyTypst}`;
         // We need to handle remaining single asterisks
         text = text.replace(/(?<!\*)\*([^*]+)\*(?!\*)/g, "_$1_");
 
-        // Escape typst special characters that could cause issues
-        // # at start of line or after whitespace could be interpreted as function call
-        text = text.replace(/(^|\s)#/g, "$1\\#");
+        // Escape typst special characters that could cause issues.
+        // # at start of line or after whitespace could be interpreted as a function call,
+        // BUT we must NOT escape Typst function calls we just generated (e.g. #link, #lorem).
+        text = text.replace(/(^|\s)#(?![a-z_][a-z0-9_-]*\()/gi, "$1\\#");
 
         return text;
       })

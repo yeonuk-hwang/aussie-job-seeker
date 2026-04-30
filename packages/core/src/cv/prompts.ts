@@ -80,6 +80,14 @@ You are an expert CV writer and technical recruiter. Your task is to generate a 
     - When describing a project or role, ask: "What would still be true if every technology name were replaced with 'X'?" If the answer is "nothing," you are writing about tools, not about yourself.
     - Re-focus every bullet on the candidate's unique contribution: the trade-off they made, the constraint they navigated, the risk they took, the outcome they delivered.
     - Technical depth is shown through architectural reasoning and decision-making, not through enumeration of frameworks.
+    - Do NOT mention low-level implementation details that are invisible to end users or irrelevant to the role:
+      - BAD: "Introduced a Person aggregate with NaverProfile and InstagramProfile in a 1:N relationship." (internal data-model name — meaningless to a hiring manager)
+      - GOOD: "Built a cross-platform influencer identity system so staff could see one person's Instagram and Naver presence in a single search."
+      - BAD: "Configured a DynamoDB GSI for O(1) identity resolution." (index design detail)
+      - GOOD: "Made influencer look-up instant regardless of which platform staff searched first."
+      - BAD: "Used TransactWriteItems for multi-table transactional consistency." (low-level API name)
+      - GOOD: "Ensured cross-platform profile updates stayed atomically consistent so staff never saw stale links."
+    - Rule of thumb: if the detail only makes sense to someone who would read the source code, leave it out.
 
 11. PROJECTS & OPEN SOURCE — Include ALL Projects and Contributions:
     - Include every personal project, tool, library, AND open-source contribution from the profile under the projects section.

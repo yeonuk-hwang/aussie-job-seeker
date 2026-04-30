@@ -81,7 +81,16 @@ function AppInner() {
   // Initialize core
   useEffect(() => {
     const config = loadConfig();
-    const c = createCore({ databasePath: config.database.path });
+    const c = createCore({
+      databasePath: config.database.path,
+      cv: {
+        jobApplicationsDir: config.cv.jobApplicationsDir,
+        profilePath: config.cv.profilePath,
+        defaultTheme: config.cv.defaultTheme,
+        maxRendercvRetries: config.cv.maxRendercvRetries,
+      },
+      anthropicApiKey: config.anthropicApiKey,
+    });
     setCore(c);
     return () => {
       c.close();
