@@ -1,7 +1,6 @@
-import { readFileSync } from "fs";
+import { readFileSync, readdirSync } from "fs";
 import { writeFileSync, mkdirSync, renameSync } from "fs";
 import { join } from "path";
-import { $ } from "bun";
 import type { Job } from "../schema/index.js";
 import type { JobService } from "../services/job.service.js";
 import { parseProfile } from "./profile-loader.js";
@@ -11,6 +10,7 @@ import { ClaudeCodeProvider } from "./llm-providers/claude-code-provider.js";
 import { AnthropicProvider } from "./llm-providers/anthropic-provider.js";
 import { createLogger } from "../services/logger.service.js";
 import type { Logger } from "../services/logger.service.js";
+import { spawnQuiet } from "./utils/spawn.js";
 
 export interface CVGenerationOptions {
   theme?: string;
@@ -272,27 +272,32 @@ export class CVGenerator {
     yamlPath: string,
     outputDir: string,
   ): Promise<string> {
-    const result =
-      await $`rendercv render ${yamlPath} --output-folder ${outputDir} --dont-generate-markdown --dont-generate-html --dont-generate-png`.quiet().nothrow();
+    const result = await spawnQuiet([
+      "rendercv", "render", yamlPath,
+      "--output-folder", outputDir,
+      "--dont-generate-markdown",
+      "--dont-generate-html",
+      "--dont-generate-png",
+    ]);
 
     if (result.exitCode !== 0) {
-      const stderr = result.stderr.toString();
-      throw new Error(`rendercv failed: ${stderr}`);
+      throw new Error(`rendercv failed: ${result.stderr}`);
     }
 
-    const stdout = result.stdout.toString();
+    const stdout = result.stdout;
     const pdfMatch = stdout.match(/([\w_]+_CV\.pdf)/);
     if (pdfMatch) {
       return join(outputDir, pdfMatch[1]);
     }
 
-    const files = await $`ls ${outputDir}`.quiet().nothrow();
-    if (files.exitCode === 0) {
-      const fileList = files.stdout.toString().split("\n");
+    try {
+      const fileList = readdirSync(outputDir);
       const pdfFile = fileList.find((f) => f.endsWith(".pdf"));
       if (pdfFile) {
-        return join(outputDir, pdfFile.trim());
+        return join(outputDir, pdfFile);
       }
+    } catch {
+      // ignore readdir errors
     }
 
     throw new Error("rendercv succeeded but no PDF was found in the output directory");

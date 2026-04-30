@@ -143,12 +143,12 @@ export class ExcludedCompanyFacade {
 export class ScrapingFacade {
   constructor(private service: ScraperService) {}
 
-  async scrape(id: number): Promise<ScrapeResult> {
-    return this.service.scrapeById(id);
+  async scrape(id: number, maxPages?: number): Promise<ScrapeResult> {
+    return this.service.scrapeById(id, maxPages);
   }
 
-  async scrapeAllEnabled(): Promise<ScrapeResult[]> {
-    return this.service.scrapeAllEnabled();
+  async scrapeAllEnabled(maxPages?: number): Promise<ScrapeResult[]> {
+    return this.service.scrapeAllEnabled(maxPages);
   }
 
   async close(): Promise<void> {
@@ -178,11 +178,13 @@ export class CVFacade {
     jobId: number,
     options?: CVGenerationOptions,
   ): Promise<BothGenerationResult> {
-    const cvResult = await this.generator.generate(jobId, options);
     if (!this.coverLetterGenerator) {
       throw new Error("CoverLetterGenerator not configured");
     }
-    const coverLetterResult = await this.coverLetterGenerator.generate(jobId);
+    const [cvResult, coverLetterResult] = await Promise.all([
+      this.generator.generate(jobId, options),
+      this.coverLetterGenerator.generate(jobId),
+    ]);
     return { cv: cvResult, coverLetter: coverLetterResult };
   }
 }

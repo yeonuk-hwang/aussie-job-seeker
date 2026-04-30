@@ -1,12 +1,12 @@
 import { writeFileSync, mkdirSync } from "fs";
 import { join } from "path";
-import { $ } from "bun";
 import type { Job } from "../schema/index.js";
 import type { JobService } from "../services/job.service.js";
 import { parseProfile } from "./profile-loader.js";
 import { CVGenerator } from "./cv-generator.js";
 import { createLogger } from "../services/logger.service.js";
 import type { Logger } from "../services/logger.service.js";
+import { spawnQuiet } from "./utils/spawn.js";
 import {
   COVER_LETTER_SYSTEM_PROMPT,
   generateCoverLetterUserPrompt,
@@ -245,11 +245,11 @@ ${fixedBodyTypst}`;
   }
 
   private async callClaudeCode(prompt: string): Promise<string> {
-    const result = await $`claude -p ${prompt} --model sonnet`.quiet().nothrow();
+    const result = await spawnQuiet(["claude", "-p", prompt, "--model", "sonnet"]);
     if (result.exitCode !== 0) {
       throw new Error(`claude command failed: ${result.stderr}`);
     }
-    return this.cleanOutput(result.stdout.toString());
+    return this.cleanOutput(result.stdout);
   }
 
   private async callAnthropic(prompt: string): Promise<string> {

@@ -6,13 +6,13 @@ import { JobPreview } from "./JobPreview.js";
 import { COLORS } from "../lib/constants.js";
 import { formatStatus } from "../lib/format.js";
 import { executeExcludeCompany } from "../lib/excludeCompanyLogic.js";
-import type { Job, BothGenerationResult } from "@aussie-job-seeker/core";
+import { fuzzySearchJobs } from "../lib/fuzzySearch.js";
+import type { Job } from "@aussie-job-seeker/core";
 
 export interface JobListTabHandle {
   getSelectedJob: () => Job | null;
   openUrl: () => void;
   excludeCompany: () => Promise<void>;
-  generateBoth: () => Promise<BothGenerationResult | null>;
   moveDown: () => void;
   moveUp: () => void;
   pageDown: (pageSize: number) => void;
@@ -46,6 +46,14 @@ export const JobListTab = forwardRef<JobListTabHandle, JobListTabProps>(
     }, [searchQuery, jobs]);
 
     const selectedJob = filteredJobs[selectedIndex] || null;
+
+    // Clamp selectedIndex when filteredJobs shrinks or empties
+    useEffect(() => {
+      setSelectedIndex((current) => {
+        if (filteredJobs.length === 0) return 0;
+        return Math.min(current, filteredJobs.length - 1);
+      });
+    }, [filteredJobs.length]);
 
     // Fetch applied job IDs for display
     useEffect(() => {
@@ -83,58 +91,46 @@ export const JobListTab = forwardRef<JobListTabHandle, JobListTabProps>(
       [filteredJobs.length],
     );
 
-    useImperativeHandle(ref, () => ({
-      getSelectedJob: () => selectedJob,
-      openUrl: () => {
-        if (!selectedJob) return;
-        const { spawn } = require("child_process");
-        const cmd =
-          process.platform === "darwin"
-            ? "open"
-            : process.platform === "win32"
-              ? "start"
-              : "xdg-open";
-        spawn(cmd, [selectedJob.url], { detached: true, stdio: "ignore" }).unref();
-        onNotification(`Opened ${selectedJob.position}`);
-      },
-      excludeCompany: async () => {
-        if (!selectedJob?.company_name) return;
-        await executeExcludeCompany({
-          companyName: selectedJob.company_name,
-          addExcluded: (name) => core.excludedCompanies.add(name),
-          refresh,
-          clampIndex,
-          setSelectedIndex,
-          onNotification,
-          onExcludeCompany,
-        });
-      },
-      generateBoth: async () => {
-        if (!selectedJob?.id) {
-          onNotification("No job selected");
-          return null;
-        }
-        onNotification(`Generating CV & Cover Letter for ${selectedJob.position}...`);
-        try {
-          const result = await core.cv.generateBoth(selectedJob.id);
-          onNotification(`Done! Saved to ${result.cv.outputDir}`);
-          return result;
-        } catch (err) {
-          const msg = err instanceof Error ? err.message : String(err);
-          onNotification(`Generation failed: ${msg}`);
-          return null;
-        }
-      },
-      moveDown: () => setSelectedIndex((i) => clampIndex(i + 1)),
-      moveUp: () => setSelectedIndex((i) => clampIndex(i - 1)),
-      pageDown: (pageSize: number) =>
-        setSelectedIndex((i) => clampIndex(i + pageSize)),
-      pageUp: (pageSize: number) =>
-        setSelectedIndex((i) => clampIndex(i - pageSize)),
-      goToTop: () => setSelectedIndex(0),
-      goToBottom: () => setSelectedIndex(clampIndex(99999)),
-      refresh,
-    }));
+    useImperativeHandle(
+      ref,
+      () => ({
+        getSelectedJob: () => selectedJob,
+        openUrl: () => {
+          if (!selectedJob) return;
+          const { spawn } = require("child_process");
+          const cmd =
+            process.platform === "darwin"
+              ? "open"
+              : process.platform === "win32"
+                ? "start"
+                : "xdg-open";
+          spawn(cmd, [selectedJob.url], { detached: true, stdio: "ignore" }).unref();
+          onNotification(`Opened ${selectedJob.position}`);
+        },
+        excludeCompany: async () => {
+          if (!selectedJob?.company_name) return;
+          await executeExcludeCompany({
+            companyName: selectedJob.company_name,
+            addExcluded: (name) => core.excludedCompanies.add(name),
+            refresh,
+            clampIndex,
+            setSelectedIndex,
+            onNotification,
+            onExcludeCompany,
+          });
+        },
+        moveDown: () => setSelectedIndex((i) => clampIndex(i + 1)),
+        moveUp: () => setSelectedIndex((i) => clampIndex(i - 1)),
+        pageDown: (pageSize: number) =>
+          setSelectedIndex((i) => clampIndex(i + pageSize)),
+        pageUp: (pageSize: number) =>
+          setSelectedIndex((i) => clampIndex(i - pageSize)),
+        goToTop: () => setSelectedIndex(0),
+        goToBottom: () => setSelectedIndex(clampIndex(99999)),
+        refresh,
+      }),
+      [selectedJob, clampIndex, core, onNotification, refresh, onExcludeCompany],
+    );
 
     if (loading) {
       return (

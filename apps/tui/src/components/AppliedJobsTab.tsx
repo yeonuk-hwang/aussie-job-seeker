@@ -4,12 +4,11 @@ import { useJobList } from "../hooks/useJobList.js";
 import { JobTable } from "./JobTable.js";
 import { COLORS } from "../lib/constants.js";
 import { fuzzySearchAppliedJobs } from "../lib/fuzzySearch.js";
-import type { Job, BothGenerationResult } from "@aussie-job-seeker/core";
+import type { Job } from "@aussie-job-seeker/core";
 
 export interface AppliedJobsTabHandle {
   getSelectedJob: () => Job | null;
   openUrl: () => void;
-  generateBoth: () => Promise<BothGenerationResult | null>;
   moveDown: () => void;
   moveUp: () => void;
   pageDown: (pageSize: number) => void;
@@ -75,51 +74,47 @@ export const AppliedJobsTab = forwardRef<AppliedJobsTabHandle, AppliedJobsTabPro
 
     const selectedJob = filteredJobs[selectedIndex] || null;
 
+    // Clamp selectedIndex when filteredJobs shrinks or empties
+    useEffect(() => {
+      setSelectedIndex((current) => {
+        if (filteredJobs.length === 0) return 0;
+        return Math.min(current, filteredJobs.length - 1);
+      });
+    }, [filteredJobs.length]);
+
     const clampIndex = useCallback(
       (idx: number) => Math.max(0, Math.min(filteredJobs.length - 1, idx)),
       [filteredJobs.length],
     );
 
-    useImperativeHandle(ref, () => ({
-      getSelectedJob: () => selectedJob,
-      openUrl: () => {
-        if (!selectedJob) return;
-        const { spawn } = require("child_process");
-        const cmd =
-          process.platform === "darwin"
-            ? "open"
-            : process.platform === "win32"
-              ? "start"
-              : "xdg-open";
-        spawn(cmd, [selectedJob.url], { detached: true, stdio: "ignore" }).unref();
-        onNotification(`Opened ${selectedJob.position}`);
-      },
-      generateBoth: async () => {
-        if (!selectedJob?.id) {
-          onNotification("No job selected");
-          return null;
-        }
-        onNotification(`Generating CV & Cover Letter for ${selectedJob.position}...`);
-        try {
-          const result = await core.cv.generateBoth(selectedJob.id);
-          onNotification(`Done! Saved to ${result.cv.outputDir}`);
-          return result;
-        } catch (err) {
-          const msg = err instanceof Error ? err.message : String(err);
-          onNotification(`Generation failed: ${msg}`);
-          return null;
-        }
-      },
-      moveDown: () => setSelectedIndex((i) => clampIndex(i + 1)),
-      moveUp: () => setSelectedIndex((i) => clampIndex(i - 1)),
-      pageDown: (pageSize: number) =>
-        setSelectedIndex((i) => clampIndex(i + pageSize)),
-      pageUp: (pageSize: number) =>
-        setSelectedIndex((i) => clampIndex(i - pageSize)),
-      goToTop: () => setSelectedIndex(0),
-      goToBottom: () => setSelectedIndex(clampIndex(99999)),
-      refresh,
-    }));
+    useImperativeHandle(
+      ref,
+      () => ({
+        getSelectedJob: () => selectedJob,
+        openUrl: () => {
+          if (!selectedJob) return;
+          const { spawn } = require("child_process");
+          const cmd =
+            process.platform === "darwin"
+              ? "open"
+              : process.platform === "win32"
+                ? "start"
+                : "xdg-open";
+          spawn(cmd, [selectedJob.url], { detached: true, stdio: "ignore" }).unref();
+          onNotification(`Opened ${selectedJob.position}`);
+        },
+        moveDown: () => setSelectedIndex((i) => clampIndex(i + 1)),
+        moveUp: () => setSelectedIndex((i) => clampIndex(i - 1)),
+        pageDown: (pageSize: number) =>
+          setSelectedIndex((i) => clampIndex(i + pageSize)),
+        pageUp: (pageSize: number) =>
+          setSelectedIndex((i) => clampIndex(i - pageSize)),
+        goToTop: () => setSelectedIndex(0),
+        goToBottom: () => setSelectedIndex(clampIndex(99999)),
+        refresh,
+      }),
+      [selectedJob, clampIndex, core, onNotification, refresh],
+    );
 
     if (loading) {
       return (

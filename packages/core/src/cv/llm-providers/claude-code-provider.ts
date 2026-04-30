@@ -1,4 +1,4 @@
-import { $ } from "bun";
+import { spawnQuiet } from "../utils/spawn.js";
 import type { CVLLMProvider } from "../ports.js";
 import {
   CV_SYSTEM_PROMPT,
@@ -12,7 +12,7 @@ const CLAUDE_MODEL = "sonnet";
 
 /**
  * Primary LLM provider using the local `claude` CLI.
- * Falls back if the command exits non-zero.
+ * Uses spawnQuiet so the child process never touches the parent TTY.
  */
 export class ClaudeCodeProvider implements CVLLMProvider {
   private logger: Logger;
@@ -41,14 +41,14 @@ export class ClaudeCodeProvider implements CVLLMProvider {
     });
 
     const startTime = Date.now();
-    const result = await $`claude -p ${fullPrompt} --model ${CLAUDE_MODEL}`.quiet().nothrow();
+    const result = await spawnQuiet(["claude", "-p", fullPrompt, "--model", CLAUDE_MODEL]);
     const elapsed = Date.now() - startTime;
 
     if (result.exitCode !== 0) {
       this.logger.error("Claude Code CLI failed", {
         exitCode: result.exitCode,
         durationMs: elapsed,
-        stderr: result.stderr.toString(),
+        stderr: result.stderr,
       });
       throw new Error(
         `claude command failed with exit code ${result.exitCode}: ${result.stderr}`
@@ -58,10 +58,10 @@ export class ClaudeCodeProvider implements CVLLMProvider {
     this.logger.info("Claude Code CLI response received", {
       model: CLAUDE_MODEL,
       durationMs: elapsed,
-      responseChars: result.stdout.toString().length,
+      responseChars: result.stdout.length,
     });
 
-    return this.cleanOutput(result.stdout.toString());
+    return this.cleanOutput(result.stdout);
   }
 
   async fixSections(
@@ -76,14 +76,14 @@ export class ClaudeCodeProvider implements CVLLMProvider {
     });
 
     const startTime = Date.now();
-    const result = await $`claude -p ${prompt} --model ${CLAUDE_MODEL}`.quiet().nothrow();
+    const result = await spawnQuiet(["claude", "-p", prompt, "--model", CLAUDE_MODEL]);
     const elapsed = Date.now() - startTime;
 
     if (result.exitCode !== 0) {
       this.logger.error("Claude Code CLI fix failed", {
         exitCode: result.exitCode,
         durationMs: elapsed,
-        stderr: result.stderr.toString(),
+        stderr: result.stderr,
       });
       throw new Error(
         `claude fix command failed with exit code ${result.exitCode}: ${result.stderr}`
@@ -93,10 +93,10 @@ export class ClaudeCodeProvider implements CVLLMProvider {
     this.logger.info("Claude Code CLI fix response received", {
       model: CLAUDE_MODEL,
       durationMs: elapsed,
-      responseChars: result.stdout.toString().length,
+      responseChars: result.stdout.length,
     });
 
-    return this.cleanOutput(result.stdout.toString());
+    return this.cleanOutput(result.stdout);
   }
 
   private cleanOutput(raw: string): string {

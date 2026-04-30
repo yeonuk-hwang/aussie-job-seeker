@@ -206,34 +206,64 @@ function AppInner() {
     }
   }, [activeTab, core, notify]);
 
-  const handleGenerateBoth = useCallback(async () => {
-    let result: BothGenerationResult | null = null;
-    if (activeTab === "jobs") {
-      result = await jobListRef.current?.generateBoth();
-    } else if (activeTab === "applied") {
-      result = await appliedRef.current?.generateBoth();
-    }
-    if (result) {
-      const job =
-        activeTab === "jobs"
-          ? jobListRef.current?.getSelectedJob()
-          : appliedRef.current?.getSelectedJob();
-      if (job) {
-        addDocument({
-          id: `${job.id}-${Date.now()}`,
-          jobId: job.id,
-          jobTitle: job.position,
-          companyName: job.company_name || "",
-          generatedAt: Date.now(),
-          cvPdfPath: result.cv.pdfPath,
-          cvYamlPath: result.cv.yamlPath,
-          coverLetterPdfPath: result.coverLetter.pdfPath,
-          coverLetterYamlPath: result.coverLetter.yamlPath,
-          outputDir: result.cv.outputDir,
-        });
+  // Track jobs currently being generated so the user can queue multiple in parallel.
+  const [generatingJobIds, setGeneratingJobIds] = useState<Set<number>>(new Set());
+
+  const startGeneration = useCallback(
+    (job: { id: number; position: string; company_name: string | null }) => {
+      if (!core?.cv) {
+        notify("CV generator not configured");
+        return;
       }
+      if (generatingJobIds.has(job.id)) {
+        notify(`Already generating for ${job.company_name}`);
+        return;
+      }
+
+      setGeneratingJobIds((prev) => new Set(prev).add(job.id));
+      notify(`Generating CV + Cover Letter for ${job.company_name}…`);
+
+      core.cv
+        .generateBoth(job.id)
+        .then((result) => {
+          addDocument({
+            id: `${job.id}-${Date.now()}`,
+            jobId: job.id,
+            jobTitle: job.position,
+            companyName: job.company_name || "",
+            generatedAt: Date.now(),
+            cvPdfPath: result.cv.pdfPath,
+            cvYamlPath: result.cv.yamlPath,
+            coverLetterPdfPath: result.coverLetter.pdfPath,
+            coverLetterYamlPath: result.coverLetter.typPath,
+            outputDir: result.cv.outputDir,
+          });
+          notify(`Done: ${job.company_name} CV + Cover Letter generated`);
+        })
+        .catch((err) => {
+          const msg = err instanceof Error ? err.message : String(err);
+          notify(`Failed: ${msg}`);
+        })
+        .finally(() => {
+          setGeneratingJobIds((prev) => {
+            const next = new Set(prev);
+            next.delete(job.id);
+            return next;
+          });
+        });
+    },
+    [core, generatingJobIds, addDocument, notify],
+  );
+
+  const handleGenerateBoth = useCallback(() => {
+    const job =
+      activeTab === "jobs"
+        ? jobListRef.current?.getSelectedJob()
+        : appliedRef.current?.getSelectedJob();
+    if (job) {
+      startGeneration(job);
     }
-  }, [activeTab, addDocument]);
+  }, [activeTab, startGeneration]);
 
   const handleToggleUrl = useCallback(() => {
     if (activeTab === "urls") {
@@ -449,10 +479,7 @@ function AppInner() {
     }
 
     if (key.name === "c" && (activeTab === "jobs" || activeTab === "applied")) {
-      // Defer to next tick so OpenTUI's keyboard handler returns immediately.
-      // Child processes (claude, rendercv, typst) may alter terminal settings;
-      // running them inside the keypress handler can break arrow-key input.
-      setTimeout(() => void handleGenerateBoth(), 0);
+      handleGenerateBoth();
       return;
     }
 
