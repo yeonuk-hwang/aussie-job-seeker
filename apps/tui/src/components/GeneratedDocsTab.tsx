@@ -29,20 +29,20 @@ function formatDate(ts: number | Date): string {
   });
 }
 
-function statusColor(status: string): string {
+function statusColor(status: string | null | undefined): string {
   switch (status) {
     case "generating":
-      return COLORS.warning ?? "yellow";
+      return COLORS.warning;
     case "completed":
-      return COLORS.success ?? "green";
+      return COLORS.success;
     case "failed":
-      return COLORS.error ?? "red";
+      return COLORS.error;
     default:
       return COLORS.muted;
   }
 }
 
-function statusLabel(status: string): string {
+function statusLabel(status: string | null | undefined): string {
   switch (status) {
     case "generating":
       return "GEN";
@@ -240,7 +240,7 @@ export const GeneratedDocsTab = forwardRef<GeneratedDocsTabHandle, { onNotificat
               <box height={1}>
                 <text fg={COLORS.muted}>Status: </text>
                 <text fg={statusColor(selectedDoc.status)} bold>
-                  {selectedDoc.status.toUpperCase()}
+                  {(selectedDoc.status || "unknown").toUpperCase()}
                 </text>
               </box>
               {selectedDoc.error_message && (
