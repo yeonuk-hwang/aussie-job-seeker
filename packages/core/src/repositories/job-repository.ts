@@ -1,8 +1,12 @@
 import type { drizzle } from "drizzle-orm/bun-sqlite";
-import { jobs, jobSearchUrls } from "../schema";
+import { jobs, jobSearchUrls, techStacks, jobTechStacks } from "../schema";
 import type { Job, NewJob } from "../schema";
 import type { JobAnalysisResult } from "../llm/analyzer";
 import { eq, and, isNotNull } from "drizzle-orm";
+import {
+  canonicalTechStackName,
+  normalizeTechStackName,
+} from "../utils/tech-stack";
 
 export interface JobRepository {
   // Create a new job - throws error if job already exists
@@ -162,11 +166,45 @@ export class SQLiteJobRepository implements JobRepository {
       analyzed_at: new Date(),
     };
 
+    let savedJob: Job;
     if (existing) {
-      return await this.updateJob(existing.id!, jobValues) as Job;
+      savedJob = (await this.updateJob(existing.id!, jobValues)) as Job;
+    } else {
+      savedJob = await this.createJob(jobValues);
     }
 
-    return await this.createJob(jobValues);
+    // Persist tech stacks into normalized many-to-many tables
+    if (savedJob.id && analysis.techStack.length > 0) {
+      for (const rawTech of analysis.techStack) {
+        const canonical = canonicalTechStackName(rawTech);
+        const normalized = normalizeTechStackName(rawTech);
+
+        await this.db
+          .insert(techStacks)
+          .values({
+            canonical_name: canonical,
+            normalized_name: normalized,
+          })
+          .onConflictDoNothing();
+
+        const [ts] = await this.db
+          .select()
+          .from(techStacks)
+          .where(eq(techStacks.normalized_name, normalized));
+
+        if (ts) {
+          await this.db
+            .insert(jobTechStacks)
+            .values({
+              job_id: savedJob.id,
+              tech_stack_id: ts.id,
+            })
+            .onConflictDoNothing();
+        }
+      }
+    }
+
+    return savedJob;
   }
 
   async linkJobToSearchUrl(jobId: number, searchUrlId: number): Promise<void> {

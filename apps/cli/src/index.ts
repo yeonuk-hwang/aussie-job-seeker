@@ -13,6 +13,7 @@ import {
   unapplyJob,
   copyJobDescription,
   generateCv,
+  generateFromFile,
 } from "./commands/index.js";
 
 const helpText = `
@@ -20,15 +21,17 @@ const helpText = `
     $ job-seeker <command> [options]
 
   Commands
-    add-url <url>      Add a new search URL
-    list-urls          List all search URLs
-    toggle-url <id>    Toggle URL enabled status
-    delete-url <ids>   Delete one or more URLs
-    scrape [id]        Scrape all enabled URLs or specific URL
-    list-jobs          List all jobs (simple table)
+    add-url <url>              Add a new search URL
+    list-urls                  List all search URLs
+    toggle-url <id>            Toggle URL enabled status
+    delete-url <ids>           Delete one or more URLs
+    scrape [id]                Scrape all enabled URLs or specific URL
+    list-jobs                  List all jobs (simple table)
+    generate <id>              Generate CV and Cover Letter for a job by ID
+    generate-from-file <file>  Generate CV and Cover Letter from a raw detail file
 
   Other Options
-    --title, -t        Title for the search URL (add-url only)
+    --title, -t        Title for the search URL or output folder (add-url, generate-from-file)
     --max-pages, -p    Max pages to scrape per URL (default: 5, max: 5)
     --verbose, -v      Enable verbose logging (DEBUG level)
     --help, -h         Show help
@@ -36,10 +39,12 @@ const helpText = `
 
   Examples
     $ job-seeker add-url https://seek.com.au/jobs --title "Software Jobs"
+    $ job-seeker generate 42
     $ job-seeker list-jobs                # simple table output
     $ job-seeker scrape --verbose
     $ job-seeker scrape 1
     $ job-seeker scrape --max-pages 3
+    $ job-seeker generate-from-file ./job-detail.txt --title "Google SWE"
 `;
 
 const cli = meow(helpText, {
@@ -78,6 +83,8 @@ async function main() {
   const core = createCore({
     databasePath: appConfig.database.path,
     logLevel,
+    cv: appConfig.cv,
+    geminiApiKey: appConfig.geminiApiKey,
   });
 
   switch (command) {
@@ -174,10 +181,28 @@ async function main() {
       const id = parseInt(args[0] || "", 10);
       if (isNaN(id)) {
         console.error("✗ Valid ID is required");
-        console.error("Usage: job-seeker copy-desc <id>");
+        console.error("Usage: job-seeker generate <id>");
         process.exit(1);
       }
       await generateCv(core, id);
+      await core.close();
+      break;
+    }
+
+    case "generate-from-file": {
+      const filePath = args[0];
+      if (!filePath) {
+        console.error("✗ File path is required");
+        console.error("Usage: job-seeker generate-from-file <file> --title <title>");
+        process.exit(1);
+      }
+      const title = cli.flags.title;
+      if (!title) {
+        console.error("✗ Title is required");
+        console.error("Usage: job-seeker generate-from-file <file> --title <title>");
+        process.exit(1);
+      }
+      await generateFromFile(core, filePath, title);
       await core.close();
       break;
     }

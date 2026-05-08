@@ -171,7 +171,7 @@ export class GeneratedDocFacade {
     coverLetterPdfPath: string,
     coverLetterTypPath: string,
   ): Promise<void> {
-    return this.service.complete(cvPdfPath, cvYamlPath, coverLetterPdfPath, coverLetterTypPath);
+    return this.service.complete(id, cvPdfPath, cvYamlPath, coverLetterPdfPath, coverLetterTypPath);
   }
 
   async fail(id: number, errorMessage: string): Promise<void> {
@@ -227,6 +227,29 @@ export class CVFacade {
     const [cvResult, coverLetterResult] = await Promise.all([
       this.generator.generate(jobId, options),
       this.coverLetterGenerator.generate(jobId),
+    ]);
+    return { cv: cvResult, coverLetter: coverLetterResult };
+  }
+
+  async generateFromRaw(
+    rawDetail: string,
+    title: string,
+    options?: CVGenerationOptions,
+  ): Promise<CVGenerationResult> {
+    return this.generator.generateFromRaw(rawDetail, title, options);
+  }
+
+  async generateBothFromRaw(
+    rawDetail: string,
+    title: string,
+    options?: CVGenerationOptions,
+  ): Promise<BothGenerationResult> {
+    if (!this.coverLetterGenerator) {
+      throw new Error("CoverLetterGenerator not configured");
+    }
+    const [cvResult, coverLetterResult] = await Promise.all([
+      this.generator.generateFromRaw(rawDetail, title, options),
+      this.coverLetterGenerator.generateFromRaw(rawDetail, title),
     ]);
     return { cv: cvResult, coverLetter: coverLetterResult };
   }

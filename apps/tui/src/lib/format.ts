@@ -77,6 +77,7 @@ export function formatJobPreview(job: Job, status?: string | null): string[] {
     ? `[✓ ${formatStatus(status)}]`
     : "[ ] Not applied yet";
   lines.push(`${appliedText}  ${job.position || "N/A"}`);
+  lines.push(`ID: #${job.id}`);
   lines.push("");
   lines.push(`Company: ${job.company_name || "N/A"}`);
   lines.push(`Platform: ${job.platform || "N/A"}`);

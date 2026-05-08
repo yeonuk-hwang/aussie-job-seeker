@@ -2,6 +2,7 @@ import { useState, useCallback, forwardRef, useImperativeHandle, useEffect } fro
 import { useCore } from "../context/CoreContext.js";
 import { COLORS } from "../lib/constants.js";
 import { formatStatus } from "../lib/format.js";
+import { spawnInTmuxPane, buildGenerateCommand } from "../lib/tmux.js";
 import type { Job, GeneratedDoc } from "@aussie-job-seeker/core";
 
 export interface GeneratedDocsTabHandle {
@@ -68,21 +69,44 @@ function openPath(path: string) {
 
 export const GeneratedDocsTab = forwardRef<GeneratedDocsTabHandle, { onNotification: (msg: string) => void }>(
   function GeneratedDocsTab({ onNotification }, ref) {
+    console.log("[GeneratedDocsTab] render start");
     const core = useCore();
+    console.log("[GeneratedDocsTab] core:", core ? "present" : "null");
     const [docs, setDocs] = useState<GeneratedDoc[]>([]);
     const [selectedIndex, setSelectedIndex] = useState(0);
     const [selectedJob, setSelectedJob] = useState<Job | null>(null);
 
     const loadDocs = useCallback(async () => {
-      if (!core) return;
-      const all = await core.generatedDocs.listAll();
-      setDocs(all);
+      if (!core) {
+        console.error("[GeneratedDocsTab] core is null");
+        return;
+      }
+      try {
+        const all = await core.generatedDocs.listAll();
+        console.log("[GeneratedDocsTab] loaded", all.length, "docs");
+        setDocs(all);
+      } catch (err) {
+        console.error("[GeneratedDocsTab] loadDocs failed:", err);
+        setDocs([]);
+      }
     }, [core]);
 
     // Load on mount
     useEffect(() => {
       loadDocs();
     }, [loadDocs]);
+
+    // Auto-refresh while any docs are in "generating" status (e.g. tmux-pane generation)
+    useEffect(() => {
+      const hasGenerating = docs.some((d) => d.status === "generating");
+      if (!hasGenerating) return;
+
+      const interval = setInterval(() => {
+        loadDocs();
+      }, 2000);
+
+      return () => clearInterval(interval);
+    }, [docs, loadDocs]);
 
     const clampIndex = useCallback(
       (idx: number) => Math.max(0, Math.min(docs.length - 1, idx)),
@@ -143,6 +167,41 @@ export const GeneratedDocsTab = forwardRef<GeneratedDocsTabHandle, { onNotificat
           onNotification("No job selected");
           return;
         }
+
+        // Prefer tmux pane for visible logs, fall back to inline.
+        const cwd = process.cwd();
+        const command = buildGenerateCommand(cwd, selectedJob.id);
+
+        if (spawnInTmuxPane(command)) {
+          onNotification(`Regenerating in tmux pane: ${selectedJob.position}`);
+
+          // Poll DB for completion
+          const pollInterval = setInterval(async () => {
+            try {
+              const doc = await core.generatedDocs.getByJobId(selectedJob.id);
+              if (doc && doc.status !== "generating") {
+                clearInterval(pollInterval);
+                await loadDocs();
+                if (doc.status === "completed") {
+                  onNotification(`Regenerated: ${selectedJob.position}`);
+                } else {
+                  onNotification(`Regenerate failed: ${doc.error_message || "Unknown error"}`);
+                }
+              }
+            } catch {
+              // Retry on next poll
+            }
+          }, 2000);
+
+          setTimeout(() => {
+            clearInterval(pollInterval);
+            loadDocs();
+          }, 600000);
+
+          return;
+        }
+
+        // Fallback: inline regeneration
         onNotification(`Regenerating for ${selectedJob.position}…`);
         core.cv
           .generateBoth(selectedJob.id)

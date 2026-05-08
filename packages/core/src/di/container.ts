@@ -40,7 +40,7 @@ export interface CoreConfig {
     defaultTheme?: string;
     maxRendercvRetries?: number;
   };
-  anthropicApiKey?: string;
+  geminiApiKey?: string;
 }
 
 function getDefaultAuthDir(): string {
@@ -144,7 +144,6 @@ export function createCore(
         defaultTheme: config.cv.defaultTheme || "engineeringclassic",
         defaultDesignFile: join(import.meta.dir, "..", "cv", "designs", "design-cv.yaml"),
         maxRetries: config.cv.maxRendercvRetries ?? 3,
-        anthropicApiKey: config.anthropicApiKey,
       })
     : undefined;
 
@@ -152,7 +151,6 @@ export function createCore(
     ? new CoverLetterGenerator(jobService, cvGenerator, {
         profilePath: config.cv?.profilePath || join(APP_PATHS.data, "profile.md"),
         maxRetries: config.cv?.maxRendercvRetries ?? 3,
-        anthropicApiKey: config.anthropicApiKey,
       })
     : undefined;
 

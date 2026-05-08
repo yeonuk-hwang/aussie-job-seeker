@@ -132,6 +132,46 @@ export const jobApplications = sqliteTable("job_applications", {
   ),
 });
 
+export const techStacks = sqliteTable(
+  "tech_stacks",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    canonical_name: text("canonical_name").notNull(),
+    normalized_name: text("normalized_name").notNull().unique(),
+    category: text("category"),
+    created_at: integer("created_at", { mode: "timestamp" }).$defaultFn(
+      () => new Date(),
+    ),
+  },
+  (table) => ({
+    normalized_idx: uniqueIndex("tech_stacks_normalized_idx").on(
+      table.normalized_name,
+    ),
+  }),
+);
+
+export const jobTechStacks = sqliteTable(
+  "job_tech_stacks",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    job_id: integer("job_id")
+      .notNull()
+      .references(() => jobs.id, { onDelete: "cascade" }),
+    tech_stack_id: integer("tech_stack_id")
+      .notNull()
+      .references(() => techStacks.id, { onDelete: "cascade" }),
+    created_at: integer("created_at", { mode: "timestamp" }).$defaultFn(
+      () => new Date(),
+    ),
+  },
+  (table) => ({
+    job_tech_idx: uniqueIndex("job_tech_idx").on(
+      table.job_id,
+      table.tech_stack_id,
+    ),
+  }),
+);
+
 export const generatedDocs = sqliteTable("generated_docs", {
   id: integer("id").primaryKey({ autoIncrement: true }),
   job_id: integer("job_id").notNull(),
@@ -163,6 +203,10 @@ export type ApplicationStatus = typeof applicationStatuses.$inferSelect;
 export type NewApplicationStatus = typeof applicationStatuses.$inferInsert;
 export type JobApplication = typeof jobApplications.$inferSelect;
 export type NewJobApplication = typeof jobApplications.$inferInsert;
+export type TechStack = typeof techStacks.$inferSelect;
+export type NewTechStack = typeof techStacks.$inferInsert;
+export type JobTechStack = typeof jobTechStacks.$inferSelect;
+export type NewJobTechStack = typeof jobTechStacks.$inferInsert;
 export type GeneratedDoc = typeof generatedDocs.$inferSelect;
 export type NewGeneratedDoc = typeof generatedDocs.$inferInsert;
 

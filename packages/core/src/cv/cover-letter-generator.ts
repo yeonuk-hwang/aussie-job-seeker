@@ -1,4 +1,4 @@
-import { writeFileSync, mkdirSync } from "fs";
+import { writeFileSync, mkdirSync, readFileSync } from "fs";
 import { join } from "path";
 import type { Job } from "../schema/index.js";
 import type { JobService } from "../services/job.service.js";
@@ -6,6 +6,8 @@ import { parseProfile } from "./profile-loader.js";
 import { CVGenerator } from "./cv-generator.js";
 import { createLogger } from "../services/logger.service.js";
 import type { Logger } from "../services/logger.service.js";
+import { generateText } from "ai";
+import { google } from "@ai-sdk/google";
 import { spawnQuiet } from "./utils/spawn.js";
 import {
   COVER_LETTER_SYSTEM_PROMPT,
@@ -24,8 +26,9 @@ export class CoverLetterGenerator {
   private cvGenerator: CVGenerator;
   private profilePath: string;
   private maxRetries: number;
-  private anthropicApiKey?: string;
   private logger: Logger;
+  private coverLetterTemplate: string;
+  private modelName: string;
 
   constructor(
     jobService: JobService,
@@ -33,7 +36,7 @@ export class CoverLetterGenerator {
     options: {
       profilePath: string;
       maxRetries: number;
-      anthropicApiKey?: string;
+      modelName?: string;
       logger?: Logger;
     },
   ) {
@@ -41,8 +44,13 @@ export class CoverLetterGenerator {
     this.cvGenerator = cvGenerator;
     this.profilePath = options.profilePath;
     this.maxRetries = options.maxRetries;
-    this.anthropicApiKey = options.anthropicApiKey;
+    this.modelName = options?.modelName || "gemini-3.1-pro-preview";
     this.logger = options.logger ?? createLogger("CoverLetterGenerator");
+    // Load custom cover letter template from file
+    this.coverLetterTemplate = readFileSync(
+      join(import.meta.dir, "cover-letter-template.typ"),
+      "utf-8",
+    );
   }
 
   async generate(jobId: number): Promise<CoverLetterGenerationResult> {
@@ -78,43 +86,26 @@ export class CoverLetterGenerator {
     // 4. Generate cover letter body via LLM
     let bodyText = "";
     let llmCalls = 0;
-    let fallbackUsed = false;
 
     const userPrompt = generateCoverLetterUserPrompt(
       profile.body,
+      {
+        name: profile.header.name,
+        headline: profile.header.headline,
+        location: profile.header.location,
+        website: profile.header.website,
+      },
       job.raw_detail,
       job.company_name || "Unknown",
       job.position || "Unknown Position",
     );
     const fullPrompt = `${COVER_LETTER_SYSTEM_PROMPT}\n\n${userPrompt}`;
 
-    try {
-      llmCalls++;
-      bodyText = await this.callClaudeCode(fullPrompt);
-    } catch (error) {
-      const lastError = error instanceof Error ? error : new Error(String(error));
-      this.logger.warn("Primary LLM provider failed", { error: lastError.message });
-
-      if (this.anthropicApiKey) {
-        this.logger.info("Falling back to Anthropic API");
-        fallbackUsed = true;
-        llmCalls++;
-        try {
-          bodyText = await this.callAnthropic(fullPrompt);
-        } catch (fallbackError) {
-          const fallbackErrMsg = fallbackError instanceof Error ? fallbackError.message : String(fallbackError);
-          this.logger.error("Fallback LLM provider failed", { error: fallbackErrMsg });
-          throw new Error(`All LLM providers failed. Last error: ${fallbackErrMsg}`);
-        }
-      } else {
-        this.logger.error("No fallback provider available");
-        throw lastError;
-      }
-    }
+    llmCalls++;
+    bodyText = await this.callGemini(fullPrompt);
 
     this.logger.info("LLM cover letter body generated", {
       llmCalls,
-      fallbackUsed,
       bodyLength: bodyText.length,
     });
 
@@ -123,30 +114,33 @@ export class CoverLetterGenerator {
     const firstName = nameParts[0] ?? "";
     const lastName = nameParts.slice(1).join(" ");
 
-    // 6. Build Typst file using simple-xd-resume template (no init needed)
+    // 6. Build Typst file using custom in-house template
     const bodyTypst = this.markdownToTypst(bodyText);
 
-    const typstContent = `#import "@preview/simple-xd-resume:0.1.0": make-cover-letter
+    const typstContent = `${this.coverLetterTemplate}
 
 #show: make-cover-letter.with(
   author-firstname: "${this.escapeTypstString(firstName)}",
   author-lastname: "${this.escapeTypstString(lastName)}",
   author-email: "${this.escapeTypstString(profile.header.email || "")}",
   author-phone: "${this.escapeTypstString(profile.header.phone || "")}",
+  author-location: "${this.escapeTypstString(profile.header.location || "")}",
+  author-website: "${this.escapeTypstString(profile.header.website || "")}",
   author-headlines: (),
   recipient-name: "Hiring Manager",
-  recipient-company: "${this.escapeTypstString(job.company_name || "")}",
-  recipient-address: (),
-  recipient-email: "",
   date: datetime.today(),
-  font: "Source Sans 3",
+  font: "Open Sauce Sans",
 )
 
 ${bodyTypst}`;
 
     // 7. Write .typ and compile directly (no typst init needed)
-    const sanitizedName = this.cvGenerator.sanitizeFilename(profile.header.name);
-    const sanitizedCompany = this.cvGenerator.sanitizeFilename(job.company_name || "Unknown");
+    const sanitizedName = this.cvGenerator.sanitizeFilename(
+      profile.header.name,
+    );
+    const sanitizedCompany = this.cvGenerator.sanitizeFilename(
+      job.company_name || "Unknown",
+    );
     const baseName = `${sanitizedName}_${sanitizedCompany}`;
 
     const typPath = join(outputDir, `${baseName}_Cover_Letter.typ`);
@@ -160,59 +154,75 @@ ${bodyTypst}`;
 
     while (compileAttempts <= this.maxRetries) {
       compileAttempts++;
-      this.logger.info("Compiling cover letter", { attempt: compileAttempts, maxRetries: this.maxRetries + 1 });
+      this.logger.info("Compiling cover letter", {
+        attempt: compileAttempts,
+        maxRetries: this.maxRetries + 1,
+      });
 
-      const compileResult = await spawnQuiet(["typst", "compile", typPath, pdfPath]);
+      const compileResult = await spawnQuiet([
+        "typst",
+        "compile",
+        typPath,
+        pdfPath,
+      ]);
 
       if (compileResult.exitCode === 0) {
-        this.logger.info("Cover letter compiled successfully", { pdfPath, attempts: compileAttempts });
+        this.logger.info("Cover letter compiled successfully", {
+          pdfPath,
+          attempts: compileAttempts,
+        });
         break;
       }
 
       lastCompileError = compileResult.stderr.toString();
-      this.logger.warn("typst compile failed", { attempt: compileAttempts, error: lastCompileError });
+      this.logger.warn("typst compile failed", {
+        attempt: compileAttempts,
+        error: lastCompileError,
+      });
 
       if (compileAttempts > this.maxRetries) {
         this.logger.error("typst compile failed after max retries", {
           attempts: compileAttempts,
           lastError: lastCompileError,
         });
-        throw new Error(`typst compile failed after ${this.maxRetries} retries. Last error: ${lastCompileError}`);
+        throw new Error(
+          `typst compile failed after ${this.maxRetries} retries. Last error: ${lastCompileError}`,
+        );
       }
 
       // Ask LLM to fix the body text
       this.logger.info("Asking LLM to fix compilation error");
-      const fixPrompt = generateCoverLetterFixPrompt(bodyText, lastCompileError);
+      const fixPrompt = generateCoverLetterFixPrompt(
+        bodyText,
+        lastCompileError,
+      );
 
       try {
         llmCalls++;
-        bodyText = await this.callClaudeCode(`${COVER_LETTER_SYSTEM_PROMPT}\n\n${fixPrompt}`);
+        bodyText = await this.callGemini(
+          `${COVER_LETTER_SYSTEM_PROMPT}\n\n${fixPrompt}`,
+        );
       } catch (fixError) {
-        const fixErrMsg = fixError instanceof Error ? fixError.message : String(fixError);
-        if (this.anthropicApiKey) {
-          this.logger.warn("Primary fix failed, falling back", { error: fixErrMsg });
-          fallbackUsed = true;
-          llmCalls++;
-          bodyText = await this.callAnthropic(`${COVER_LETTER_SYSTEM_PROMPT}\n\n${fixPrompt}`);
-        } else {
-          this.logger.error("Failed to fix compilation error", { error: fixErrMsg });
-          throw new Error(`Failed to fix compilation error: ${fixErrMsg}`);
-        }
+        const fixErrMsg =
+          fixError instanceof Error ? fixError.message : String(fixError);
+        this.logger.error("Failed to fix compilation error", {
+          error: fixErrMsg,
+        });
+        throw new Error(`Failed to fix compilation error: ${fixErrMsg}`);
       }
 
       const fixedBodyTypst = this.markdownToTypst(bodyText);
-      const fixedTypstContent = `#import "@preview/simple-xd-resume:0.1.0": make-cover-letter
+      const fixedTypstContent = `${this.coverLetterTemplate}
 
 #show: make-cover-letter.with(
   author-firstname: "${this.escapeTypstString(firstName)}",
   author-lastname: "${this.escapeTypstString(lastName)}",
   author-email: "${this.escapeTypstString(profile.header.email || "")}",
   author-phone: "${this.escapeTypstString(profile.header.phone || "")}",
+  author-location: "${this.escapeTypstString(profile.header.location || "")}",
+  author-website: "${this.escapeTypstString(profile.header.website || "")}",
   author-headlines: (),
   recipient-name: "Hiring Manager",
-  recipient-company: "${this.escapeTypstString(job.company_name || "")}",
-  recipient-address: (),
-  recipient-email: "",
   date: datetime.today(),
   font: "Source Sans 3",
 )
@@ -230,7 +240,6 @@ ${fixedBodyTypst}`;
       position: job.position,
       totalDurationMs: totalDuration,
       llmCalls,
-      fallbackUsed,
       compileAttempts,
       outputDir,
       pdfPath,
@@ -244,27 +253,260 @@ ${fixedBodyTypst}`;
     };
   }
 
-  private async callClaudeCode(prompt: string): Promise<string> {
-    const result = await spawnQuiet(["claude", "-p", prompt, "--model", "sonnet"]);
-    if (result.exitCode !== 0) {
-      throw new Error(`claude command failed: ${result.stderr}`);
+  async generateFromRaw(
+    rawDetail: string,
+    title: string,
+  ): Promise<CoverLetterGenerationResult> {
+    const startTime = Date.now();
+    this.logger.info("Cover letter generation from raw started", { title });
+
+    // 1. Parse profile
+    const profile = parseProfile(this.profilePath);
+    this.logger.info("Profile loaded", { name: profile.header.name });
+
+    // 2. Determine output directory
+    const outputDir = this.cvGenerator.computeOutputDirFromTitle(title);
+    mkdirSync(outputDir, { recursive: true });
+    this.logger.info("Output directory ensured", { outputDir });
+
+    // 3. Generate cover letter body via LLM
+    let bodyText = "";
+    let llmCalls = 0;
+
+    const userPrompt = generateCoverLetterUserPrompt(
+      profile.body,
+      {
+        name: profile.header.name,
+        headline: profile.header.headline,
+        location: profile.header.location,
+        website: profile.header.website,
+      },
+      rawDetail,
+      "Unknown",
+      title,
+    );
+    const fullPrompt = `${COVER_LETTER_SYSTEM_PROMPT}\n\n${userPrompt}`;
+
+    llmCalls++;
+    bodyText = await this.callGemini(fullPrompt);
+
+    this.logger.info("LLM cover letter body generated", {
+      llmCalls,
+      bodyLength: bodyText.length,
+    });
+
+    // 4. Split name into first/last
+    const nameParts = profile.header.name.split(" ");
+    const firstName = nameParts[0] ?? "";
+    const lastName = nameParts.slice(1).join(" ");
+
+    // 5. Build Typst file
+    const bodyTypst = this.markdownToTypst(bodyText);
+
+    const typstContent = `${this.coverLetterTemplate}
+
+#show: make-cover-letter.with(
+  author-firstname: "${this.escapeTypstString(firstName)}",
+  author-lastname: "${this.escapeTypstString(lastName)}",
+  author-email: "${this.escapeTypstString(profile.header.email || "")}",
+  author-phone: "${this.escapeTypstString(profile.header.phone || "")}",
+  author-location: "${this.escapeTypstString(profile.header.location || "")}",
+  author-website: "${this.escapeTypstString(profile.header.website || "")}",
+  author-headlines: (),
+  recipient-name: "Hiring Manager",
+  date: datetime.today(),
+  font: "Source Sans 3",
+)
+
+${bodyTypst}`;
+
+    // 6. Write .typ and compile
+    const sanitizedName = this.cvGenerator.sanitizeFilename(
+      profile.header.name,
+    );
+    const sanitizedTitle = this.cvGenerator.sanitizeFilename(title);
+    const baseName = `${sanitizedName}_${sanitizedTitle}`;
+
+    const typPath = join(outputDir, `${baseName}_Cover_Letter.typ`);
+    const pdfPath = join(outputDir, `${baseName}_Cover_Letter.pdf`);
+
+    writeFileSync(typPath, typstContent, "utf-8");
+    this.logger.info("cover-letter.typ written", { typPath });
+
+    let compileAttempts = 0;
+    let lastCompileError = "";
+
+    while (compileAttempts <= this.maxRetries) {
+      compileAttempts++;
+      this.logger.info("Compiling cover letter", {
+        attempt: compileAttempts,
+        maxRetries: this.maxRetries + 1,
+      });
+
+      const compileResult = await spawnQuiet([
+        "typst",
+        "compile",
+        typPath,
+        pdfPath,
+      ]);
+
+      if (compileResult.exitCode === 0) {
+        this.logger.info("Cover letter compiled successfully", {
+          pdfPath,
+          attempts: compileAttempts,
+        });
+        break;
+      }
+
+      lastCompileError = compileResult.stderr.toString();
+      this.logger.warn("typst compile failed", {
+        attempt: compileAttempts,
+        error: lastCompileError,
+      });
+
+      if (compileAttempts > this.maxRetries) {
+        this.logger.error("typst compile failed after max retries", {
+          attempts: compileAttempts,
+          lastError: lastCompileError,
+        });
+        throw new Error(
+          `typst compile failed after ${this.maxRetries} retries. Last error: ${lastCompileError}`,
+        );
+      }
+
+      this.logger.info("Asking LLM to fix compilation error");
+      const fixPrompt = generateCoverLetterFixPrompt(
+        bodyText,
+        lastCompileError,
+      );
+
+      try {
+        llmCalls++;
+        bodyText = await this.callGemini(
+          `${COVER_LETTER_SYSTEM_PROMPT}\n\n${fixPrompt}`,
+        );
+      } catch (fixError) {
+        const fixErrMsg =
+          fixError instanceof Error ? fixError.message : String(fixError);
+        this.logger.error("Failed to fix compilation error", {
+          error: fixErrMsg,
+        });
+        throw new Error(`Failed to fix compilation error: ${fixErrMsg}`);
+      }
+
+      const fixedBodyTypst = this.markdownToTypst(bodyText);
+      const fixedTypstContent = `${this.coverLetterTemplate}
+
+#show: make-cover-letter.with(
+  author-firstname: "${this.escapeTypstString(firstName)}",
+  author-lastname: "${this.escapeTypstString(lastName)}",
+  author-email: "${this.escapeTypstString(profile.header.email || "")}",
+  author-phone: "${this.escapeTypstString(profile.header.phone || "")}",
+  author-location: "${this.escapeTypstString(profile.header.location || "")}",
+  author-website: "${this.escapeTypstString(profile.header.website || "")}",
+  author-headlines: (),
+  recipient-name: "Hiring Manager",
+  date: datetime.today(),
+  font: "Source Sans 3",
+)
+
+${fixedBodyTypst}`;
+
+      writeFileSync(typPath, fixedTypstContent, "utf-8");
+      this.logger.info("Fixed cover-letter.typ rewritten", { typPath });
     }
-    return this.cleanOutput(result.stdout);
+
+    const totalDuration = Date.now() - startTime;
+    this.logger.info("Cover letter generation from raw completed", {
+      title,
+      totalDurationMs: totalDuration,
+      llmCalls,
+      compileAttempts,
+      outputDir,
+      pdfPath,
+      typPath,
+    });
+
+    return {
+      pdfPath,
+      typPath,
+      outputDir,
+    };
   }
 
-  private async callAnthropic(prompt: string): Promise<string> {
-    if (!this.anthropicApiKey) {
-      throw new Error("ANTHROPIC_API_KEY not configured");
+  /**
+   * Call Gemini API with exponential backoff retry and service tier fallback.
+   *
+   * Strategy (per Google Flex docs):
+   * - Base delay: 5 seconds, exponential backoff (5s, 10s, 20s, 40s)
+   * - Attempts 1–4: flex tier with 10-minute timeout
+   * - Attempt 5 (final): standard tier with 5-minute timeout
+   * - Total: 5 attempts max, fallback to standard on last attempt
+   */
+  private async callGemini(prompt: string): Promise<string> {
+    const BASE_DELAY_SEC = 5;
+    const FLEX_TIMEOUT_MS = 10 * 60 * 1000;
+    const STANDARD_TIMEOUT_MS = 5 * 60 * 1000;
+    let lastError: unknown;
+
+    for (let attempt = 1; attempt <= 5; attempt++) {
+      const isLastAttempt = attempt === 5;
+      const tier = isLastAttempt ? "standard" : "flex";
+
+      try {
+        const options: Record<string, unknown> = {
+          model: google(this.modelName),
+          system: COVER_LETTER_SYSTEM_PROMPT,
+          prompt,
+          maxRetries: 0,
+        };
+        if (tier === "flex") {
+          options.providerOptions = {
+            google: { serviceTier: "flex" as const },
+          };
+          options.abortSignal = AbortSignal.timeout(FLEX_TIMEOUT_MS);
+        } else {
+          options.abortSignal = AbortSignal.timeout(STANDARD_TIMEOUT_MS);
+        }
+
+        if (attempt > 1) {
+          this.logger.info("Retrying Gemini API (cover letter)", {
+            attempt,
+            maxRetries: 5,
+            tier,
+          });
+        }
+
+        const { text } = await generateText(
+          options as Parameters<typeof generateText>[0],
+        );
+        return this.cleanOutput(text);
+      } catch (error) {
+        lastError = error;
+        const errorMsg = error instanceof Error ? error.message : String(error);
+
+        if (isLastAttempt) {
+          this.logger.error("Gemini API failed after all retries (cover letter)", {
+            attempts: attempt,
+            lastTier: tier,
+            error: errorMsg,
+          });
+          throw error;
+        }
+
+        const delayMs = BASE_DELAY_SEC * Math.pow(2, attempt - 1) * 1000;
+        this.logger.warn("Gemini API attempt failed, retrying (cover letter)", {
+          attempt,
+          nextAttempt: attempt + 1,
+          delayMs,
+          tier,
+          error: errorMsg,
+        });
+        await new Promise((resolve) => setTimeout(resolve, delayMs));
+      }
     }
-    const { generateText } = await import("ai");
-    const { createAnthropic } = await import("@ai-sdk/anthropic");
-    const anthropicProvider = createAnthropic({ apiKey: this.anthropicApiKey });
-    const { text } = await generateText({
-      model: anthropicProvider("claude-sonnet-4-20250514"),
-      system: COVER_LETTER_SYSTEM_PROMPT,
-      prompt,
-    });
-    return this.cleanOutput(text);
+
+    throw lastError;
   }
 
   private cleanOutput(raw: string): string {

@@ -17,8 +17,7 @@ export {
   CVGenerator,
   parseProfile,
   mergeCV,
-  ClaudeCodeProvider,
-  AnthropicProvider,
+  GeminiProvider,
   CV_SYSTEM_PROMPT,
   generateCVUserPrompt,
   generateCVFixPrompt,
@@ -53,6 +52,10 @@ export type {
   WorkType,
   WorkModel,
   FilterCategory,
+  TechStack,
+  NewTechStack,
+  JobTechStack,
+  NewJobTechStack,
 } from "./src/schema";
 
 export { LogLevel } from "./src/types";

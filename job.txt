@@ -1,0 +1,36 @@
+Responsive hirer
+Software Engineer
+Filenote AI
+View all jobs
+Sydney NSW (Hybrid)
+Engineering - Software (Information & Communication Technology)
+Full time
+$125,000 – $145,000 per year + super
+Posted 7d ago•High application volume
+How you match
+1 skill or credential matches your profile
+Python Programming
+Show all⁠
+
+About Filenote AI
+
+Filenote AI is a fast-growing wealth-tech SaaS startup transforming the Australian financial advisory sector. We build advanced AI solutions that streamline compliance, automate documentation, and eliminate hours of manual administration for financial planners. As we scale to handle increasing client demand and a rapidly expanding user base, we are restructuring our engineering team into specialized Pods to maintain high-velocity innovation alongside rock-solid reliability.
+
+The Role
+
+We are looking for a highly capable, product-focused Software Developer to join our strike team: Pod B (Product & Innovation).
+
+In our engineering structure, Pod A handles day-to-day operations and client support. This means your pod — Pod B— focuses entirely on building next-generation AI features. You will work directly with our CTO and the Pod B Lead to build rapid prototypes of new AI-driven products and scale those prototypes into robust, production-ready solutions.
+
+You won't be managing a team; instead, you will be an execution powerhouse, dedicating your time to coding, experimenting with new AI models, and turning ideas into core platform features.
+
+
+Key Responsibilities
+
+    Rapid Prototyping (The Innovator): Work directly with the CTO to design, build, and iterate on rapid Python prototypes based on emerging AI capabilities and new product requirements.
+
+    Production Scaling (The Builder): Transition successful prototypes into full production features, writing scalable, clean, and maintainable back-end code that integrates seamlessly with our existing architecture.
+
+    AI Integration (The Technologist): Integrate cutting-edge AI models, LLMs, and automation tools into the core Filenote AI platform to solve complex compliance challenges for our users.
+
+    Agile Execution (The Collaborator): Participate in agile sprint planning, daily stand-ups, and peer code reviews, ensuring your code meets strict performance and security standards before it moves to QA.

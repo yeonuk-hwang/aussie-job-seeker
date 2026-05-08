@@ -46,11 +46,32 @@ You are an expert cover letter writer and career coach. Your task is to write a 
  */
 export function generateCoverLetterUserPrompt(
   profileBody: string,
+  profileHeader: {
+    name: string;
+    headline?: string;
+    location?: string;
+    website?: string;
+  },
   jobDescription: string,
   companyName: string,
   positionName: string,
 ): string {
-  return `Write the body of a tailored cover letter for this candidate applying to the following position.
+  // Build a concise profile overview from the header for the LLM to use as context.
+  const headerFields: string[] = [];
+  if (profileHeader.headline) {
+    headerFields.push(`**Role:** ${profileHeader.headline}`);
+  }
+  if (profileHeader.location) {
+    headerFields.push(`**Location:** ${profileHeader.location}`);
+  }
+  if (profileHeader.website) {
+    headerFields.push(`**Website:** ${profileHeader.website}`);
+  }
+  const headerBlock = headerFields.length > 0
+    ? `\n### PROFILE OVERVIEW\n\n${headerFields.join("\n")}\n`
+    : "";
+
+  return `Write the body of a tailored cover letter for ${profileHeader.name} applying to the following position.
 
 ---
 
@@ -65,7 +86,7 @@ ${jobDescription}
 
 ---
 
-## CANDIDATE PROFILE
+## CANDIDATE PROFILE${headerBlock}
 
 ${profileBody}
 

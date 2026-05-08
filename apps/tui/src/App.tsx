@@ -17,6 +17,7 @@ import { AddSearchUrlModal } from "./components/AddSearchUrlModal.js";
 import { EditSearchUrlModal } from "./components/EditSearchUrlModal.js";
 import { useExcludedCompanies } from "./hooks/useExcludedCompanies.js";
 import { TABS, type TabId, COLORS } from "./lib/constants.js";
+import { spawnInTmuxPane, buildGenerateCommand } from "./lib/tmux.js";
 
 export function App() {
   const renderer = useRenderer();
@@ -78,7 +79,7 @@ export function App() {
         defaultTheme: config.cv.defaultTheme,
         maxRendercvRetries: config.cv.maxRendercvRetries,
       },
-      anthropicApiKey: config.anthropicApiKey,
+      geminiApiKey: config.geminiApiKey,
     });
     setCore(c);
     return () => {
@@ -210,6 +211,53 @@ export function App() {
       }
 
       setGeneratingJobIds((prev) => new Set(prev).add(job.id));
+
+      // Prefer spawning in a tmux pane so the user can see real-time logs.
+      // The CLI command handles DB recording (start/complete/fail).
+      const cwd = process.cwd();
+      const command = buildGenerateCommand(cwd, job.id);
+
+      if (spawnInTmuxPane(command)) {
+        notify(`Generating in tmux pane: ${job.company_name}`);
+
+        // Poll DB for completion to refresh the generated docs list.
+        const pollInterval = setInterval(async () => {
+          try {
+            const doc = await core.generatedDocs.getByJobId(job.id);
+            if (doc && doc.status !== "generating") {
+              clearInterval(pollInterval);
+              generatedRef.current?.loadDocs();
+              setGeneratingJobIds((prev) => {
+                const next = new Set(prev);
+                next.delete(job.id);
+                return next;
+              });
+              if (doc.status === "completed") {
+                notify(`Done: ${job.company_name} CV + Cover Letter generated`);
+              } else {
+                notify(`Failed: ${doc.error_message || "Unknown error"}`);
+              }
+            }
+          } catch {
+            // Retry on next poll
+          }
+        }, 2000);
+
+        // Safety timeout: stop polling after 10 minutes
+        setTimeout(() => {
+          clearInterval(pollInterval);
+          setGeneratingJobIds((prev) => {
+            const next = new Set(prev);
+            next.delete(job.id);
+            return next;
+          });
+          generatedRef.current?.loadDocs();
+        }, 600000);
+
+        return;
+      }
+
+      // Fallback: run generation inline (original behavior when not in tmux)
       notify(`Generating CV + Cover Letter for ${job.company_name}…`);
 
       const outputDir = core.cv.computeOutputDir(job);

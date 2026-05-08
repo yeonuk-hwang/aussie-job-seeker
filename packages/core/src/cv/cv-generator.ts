@@ -6,8 +6,7 @@ import type { JobService } from "../services/job.service.js";
 import { parseProfile } from "./profile-loader.js";
 import { mergeCV } from "./merge-cv.js";
 import type { CVLLMProvider } from "./ports.js";
-import { ClaudeCodeProvider } from "./llm-providers/claude-code-provider.js";
-import { AnthropicProvider } from "./llm-providers/anthropic-provider.js";
+import { GeminiProvider } from "./llm-providers/gemini-provider.js";
 import { createLogger } from "../services/logger.service.js";
 import type { Logger } from "../services/logger.service.js";
 import { spawnQuiet } from "./utils/spawn.js";
@@ -30,7 +29,6 @@ export class CVGenerator {
   private defaultTheme: string;
   private defaultDesignFile?: string;
   private maxRetries: number;
-  private anthropicApiKey?: string;
   private llmProvider?: CVLLMProvider;
   private logger: Logger;
 
@@ -42,7 +40,6 @@ export class CVGenerator {
       defaultTheme: string;
       defaultDesignFile?: string;
       maxRetries: number;
-      anthropicApiKey?: string;
       llmProvider?: CVLLMProvider;
       logger?: Logger;
     },
@@ -53,7 +50,6 @@ export class CVGenerator {
     this.defaultTheme = options.defaultTheme;
     this.defaultDesignFile = options.defaultDesignFile;
     this.maxRetries = options.maxRetries;
-    this.anthropicApiKey = options.anthropicApiKey;
     this.llmProvider = options.llmProvider;
     this.logger = options.logger ?? createLogger("CVGenerator");
   }
@@ -100,54 +96,23 @@ export class CVGenerator {
     mkdirSync(outputDir, { recursive: true });
     this.logger.info("Output directory created", { outputDir });
 
-    // 5. Generate sections via LLM (with fallback)
+    // 5. Generate sections via LLM
     let sectionsYaml: string;
-    let lastError: Error | undefined;
     let llmCalls = 0;
-    let fallbackUsed = false;
 
-    const primaryProvider =
-      this.llmProvider ?? new ClaudeCodeProvider(this.logger.child({ provider: "claude-code" }));
-    const fallbackProvider = this.llmProvider
-      ? undefined
-      : this.anthropicApiKey
-        ? new AnthropicProvider(this.anthropicApiKey, this.logger.child({ provider: "anthropic" }))
-        : undefined;
+    const provider =
+      this.llmProvider ?? new GeminiProvider({ logger: this.logger.child({ provider: "gemini" }) });
 
-    try {
-      llmCalls++;
-      sectionsYaml = await primaryProvider.generateSections(
-        profile.body,
-        job.raw_detail,
-        job.company_name || "Unknown",
-        job.position,
-      );
-    } catch (error) {
-      lastError = error instanceof Error ? error : new Error(String(error));
-      this.logger.warn("Primary LLM provider failed", {
-        provider: this.llmProvider ? "custom" : "claude-code",
-        error: lastError.message,
-      });
-
-      if (fallbackProvider) {
-        this.logger.info("Falling back to Anthropic API");
-        fallbackUsed = true;
-        llmCalls++;
-        sectionsYaml = await fallbackProvider.generateSections(
-          profile.body,
-          job.raw_detail,
-          job.company_name || "Unknown",
-          job.position,
-        );
-      } else {
-        this.logger.error("No fallback provider available");
-        throw lastError;
-      }
-    }
+    llmCalls++;
+    sectionsYaml = await provider.generateSections(
+      profile.body,
+      job.raw_detail,
+      job.company_name || "Unknown",
+      job.position,
+    );
 
     this.logger.info("LLM sections generated", {
       llmCalls,
-      fallbackUsed,
       sectionsYamlLength: sectionsYaml.length,
     });
 
@@ -219,18 +184,11 @@ export class CVGenerator {
 
           try {
             llmCalls++;
-            sectionsYaml = await primaryProvider.fixSections(sectionsYaml, errorMessage);
+            sectionsYaml = await provider.fixSections(sectionsYaml, errorMessage);
           } catch (fixError) {
             const fixErrMsg = fixError instanceof Error ? fixError.message : String(fixError);
-            if (fallbackProvider) {
-              this.logger.warn("Primary fix failed, falling back", { error: fixErrMsg });
-              fallbackUsed = true;
-              llmCalls++;
-              sectionsYaml = await fallbackProvider.fixSections(sectionsYaml, errorMessage);
-            } else {
-              this.logger.error("Failed to fix YAML", { error: fixErrMsg });
-              throw new Error(`Failed to fix YAML: ${fixErrMsg}`);
-            }
+            this.logger.error("Failed to fix YAML", { error: fixErrMsg });
+            throw new Error(`Failed to fix YAML: ${fixErrMsg}`);
           }
 
           const fixedCvYaml = mergeCV({
@@ -254,7 +212,6 @@ export class CVGenerator {
       position: job.position,
       totalDurationMs: totalDuration,
       llmCalls,
-      fallbackUsed,
       rendercvAttempts,
       outputDir,
       pdfPath,
@@ -284,23 +241,51 @@ export class CVGenerator {
       throw new Error(`rendercv failed: ${result.stderr}`);
     }
 
-    const stdout = result.stdout;
-    const pdfMatch = stdout.match(/([\w_]+_CV\.pdf)/);
-    if (pdfMatch?.[1]) {
-      return join(outputDir, pdfMatch[1]);
-    }
-
-    try {
-      const fileList = readdirSync(outputDir);
-      const pdfFile = fileList.find((f) => f.endsWith(".pdf"));
-      if (pdfFile) {
-        return join(outputDir, pdfFile);
-      }
-    } catch {
-      // ignore readdir errors
+    // Find the generated PDF by scanning the output directory tree.
+    // Prefer rendercv's naming convention: {profile_name}_CV.pdf
+    const pdfPath = this.findRenderCVPdf(outputDir);
+    if (pdfPath) {
+      this.logger.info("Found rendercv PDF", { pdfPath });
+      return pdfPath;
     }
 
     throw new Error("rendercv succeeded but no PDF was found in the output directory");
+  }
+
+  /**
+   * Recursively search the output directory for a PDF generated by rendercv.
+   * Prefers files matching *_CV.pdf, falls back to any .pdf file.
+   */
+  private findRenderCVPdf(dir: string): string | null {
+    try {
+      const entries = readdirSync(dir, { withFileTypes: true });
+
+      // First pass: look for *_CV.pdf in current directory
+      for (const entry of entries) {
+        if (entry.isFile() && entry.name.endsWith("_CV.pdf")) {
+          return join(dir, entry.name);
+        }
+      }
+
+      // Second pass: any .pdf in current directory
+      for (const entry of entries) {
+        if (entry.isFile() && entry.name.endsWith(".pdf")) {
+          return join(dir, entry.name);
+        }
+      }
+
+      // Third pass: recurse into subdirectories
+      for (const entry of entries) {
+        if (entry.isDirectory()) {
+          const found = this.findRenderCVPdf(join(dir, entry.name));
+          if (found) return found;
+        }
+      }
+    } catch {
+      // Ignore read errors for inaccessible directories
+    }
+
+    return null;
   }
 
   computeOutputDir(job: Job): string {
@@ -315,6 +300,16 @@ export class CVGenerator {
     );
   }
 
+  computeOutputDirFromTitle(title: string): string {
+    const today = new Date();
+    const dateStr = today.toISOString().slice(0, 10).replace(/-/g, "");
+    const titleSafe = this.sanitizeFilename(title);
+    return join(
+      this.jobApplicationsDir,
+      `${dateStr}_${titleSafe}`,
+    );
+  }
+
   private getDesignPath(theme: string): string {
     return join(import.meta.dir, "designs", `${theme}.yaml`);
   }
@@ -325,5 +320,155 @@ export class CVGenerator {
       .trim()
       .replace(/\s+/g, "_")
       .substring(0, 50);
+  }
+
+  async generateFromRaw(
+    rawDetail: string,
+    title: string,
+    options?: CVGenerationOptions,
+  ): Promise<CVGenerationResult> {
+    const startTime = Date.now();
+    this.logger.info("CV generation from raw started", { title });
+
+    // 1. Parse profile
+    const profile = parseProfile(this.profilePath);
+    this.logger.info("Profile loaded", {
+      name: profile.header.name,
+      profilePath: this.profilePath,
+    });
+
+    // 2. Load design template
+    const designPath = options?.designFile || this.defaultDesignFile || this.getDesignPath(this.defaultTheme);
+    const designYaml = readFileSync(designPath, "utf-8");
+    this.logger.info("Design template loaded", { designPath });
+
+    // 3. Determine output directory
+    const outputDir = this.computeOutputDirFromTitle(title);
+    mkdirSync(outputDir, { recursive: true });
+    this.logger.info("Output directory created", { outputDir });
+
+    // 4. Generate sections via LLM
+    let sectionsYaml: string;
+    let llmCalls = 0;
+
+    const provider =
+      this.llmProvider ?? new GeminiProvider({ logger: this.logger.child({ provider: "gemini" }) });
+
+    llmCalls++;
+    sectionsYaml = await provider.generateSections(
+      profile.body,
+      rawDetail,
+      "Unknown",
+      title,
+    );
+
+    this.logger.info("LLM sections generated", {
+      llmCalls,
+      sectionsYamlLength: sectionsYaml.length,
+    });
+
+    // 5. Merge and write cv.yaml
+    const cvYaml = mergeCV({
+      header: profile.header,
+      sectionsYaml,
+      designYaml,
+    });
+    let processedYaml = cvYaml;
+    processedYaml = processedYaml.replace(/US\$/g, "USD ");
+    processedYaml = processedYaml.replace(/\$([0-9])/g, "USD $1");
+    processedYaml = processedYaml.replace(/\(Early Adopter\)/g, "");
+    processedYaml = processedYaml.replace(/Early Adopter/g, "");
+
+    const yamlPath = join(outputDir, "cv.yaml");
+    writeFileSync(yamlPath, processedYaml, "utf-8");
+    this.logger.info("cv.yaml written", { yamlPath, sizeBytes: processedYaml.length });
+
+    // 6. Run rendercv with retry loop for validation errors
+    let pdfPath = "";
+    let rendercvAttempts = 0;
+
+    while (rendercvAttempts <= this.maxRetries) {
+      rendercvAttempts++;
+      this.logger.info("Running rendercv", { attempt: rendercvAttempts, maxRetries: this.maxRetries + 1 });
+
+      try {
+        pdfPath = await this.runRenderCV(yamlPath, outputDir);
+
+        const sanitizedName = this.sanitizeFilename(profile.header.name);
+        const sanitizedTitle = this.sanitizeFilename(title);
+        const targetPdfName = `${sanitizedName}_${sanitizedTitle}_CV.pdf`;
+        const targetPdfPath = join(outputDir, targetPdfName);
+        if (pdfPath !== targetPdfPath) {
+          renameSync(pdfPath, targetPdfPath);
+          this.logger.info("PDF renamed", { from: pdfPath, to: targetPdfPath });
+          pdfPath = targetPdfPath;
+        }
+
+        this.logger.info("rendercv succeeded", { attempt: rendercvAttempts, pdfPath });
+        break;
+      } catch (error) {
+        const errorMessage = error instanceof Error ? error.message : String(error);
+
+        if (
+          errorMessage.includes("Validation error") ||
+          errorMessage.includes("pydantic") ||
+          errorMessage.includes("Invalid") ||
+          errorMessage.includes("yaml") ||
+          errorMessage.includes("schema")
+        ) {
+          if (rendercvAttempts > this.maxRetries) {
+            this.logger.error("rendercv validation failed after max retries", {
+              attempts: rendercvAttempts,
+              lastError: errorMessage,
+            });
+            throw new Error(
+              `rendercv validation failed after ${this.maxRetries} retries. Last error: ${errorMessage}`
+            );
+          }
+
+          this.logger.warn("rendercv validation error, asking LLM to fix", {
+            attempt: rendercvAttempts,
+            error: errorMessage,
+          });
+
+          try {
+            llmCalls++;
+            sectionsYaml = await provider.fixSections(sectionsYaml, errorMessage);
+          } catch (fixError) {
+            const fixErrMsg = fixError instanceof Error ? fixError.message : String(fixError);
+            this.logger.error("Failed to fix YAML", { error: fixErrMsg });
+            throw new Error(`Failed to fix YAML: ${fixErrMsg}`);
+          }
+
+          const fixedCvYaml = mergeCV({
+            header: profile.header,
+            sectionsYaml,
+            designYaml,
+          });
+          writeFileSync(yamlPath, fixedCvYaml, "utf-8");
+          this.logger.info("Fixed cv.yaml rewritten", { yamlPath });
+        } else {
+          this.logger.error("rendercv non-validation error, aborting", { error: errorMessage });
+          throw error;
+        }
+      }
+    }
+
+    const totalDuration = Date.now() - startTime;
+    this.logger.info("CV generation from raw completed", {
+      title,
+      totalDurationMs: totalDuration,
+      llmCalls,
+      rendercvAttempts,
+      outputDir,
+      pdfPath,
+      yamlPath,
+    });
+
+    return {
+      pdfPath,
+      yamlPath,
+      outputDir,
+    };
   }
 }

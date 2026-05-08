@@ -141,7 +141,7 @@ export class ScraperService {
 
     const effectiveMaxPages = Math.min(
       maxPages ?? this.scraperConfig.defaultMaxPages,
-      5,
+      3,
     );
 
     try {

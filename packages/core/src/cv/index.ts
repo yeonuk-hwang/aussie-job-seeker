@@ -9,8 +9,7 @@ export type { CVGenerationOptions, CVGenerationResult } from "./cv-generator.js"
 
 export type { CVLLMProvider } from "./ports.js";
 
-export { ClaudeCodeProvider } from "./llm-providers/claude-code-provider.js";
-export { AnthropicProvider } from "./llm-providers/anthropic-provider.js";
+export { GeminiProvider } from "./llm-providers/gemini-provider.js";
 
 export {
   CV_SYSTEM_PROMPT,

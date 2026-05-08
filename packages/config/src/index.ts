@@ -55,7 +55,7 @@ const configSchema = z.object({
     defaultTheme: z.string().default("engineeringclassic"),
     maxRendercvRetries: z.number().default(3),
   }).default({}),
-  anthropicApiKey: z.string().optional(),
+  geminiApiKey: z.string().optional(),
 });
 
 export type AppConfig = z.infer<typeof configSchema>;
@@ -133,7 +133,7 @@ export function loadConfig(overrideEnv?: Record<string, string | undefined>): Ap
         defaultTheme: getValue('CV_DEFAULT_THEME') || undefined,
         maxRendercvRetries: getValue('CV_MAX_RETRIES') ? parseInt(getValue('CV_MAX_RETRIES')!, 10) : undefined,
       },
-      anthropicApiKey: getValue('ANTHROPIC_API_KEY'),
+      geminiApiKey: getValue('GEMINI_API_KEY'),
     };
 
     return configSchema.parse(rawConfig);

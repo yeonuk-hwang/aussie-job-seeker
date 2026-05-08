@@ -173,15 +173,81 @@ export async function unapplyJob(core: JobSeekerCore, id: number): Promise<void>
 }
 
 export async function generateCv(core: JobSeekerCore, jobId: number, theme?: string): Promise<void> {
+  let docId: number | null = null;
+
   try {
-    console.log(`Generating CV for job ${jobId}...`);
-    const result = await core.cv.generate(jobId, { theme });
+    console.log(`Generating CV & Cover Letter for job ${jobId}...`);
+
+    // Record generation start in DB so TUI can track progress
+    const job = await core.jobs.getById(jobId);
+    if (!job) {
+      console.error(`✗ Job ${jobId} not found`);
+      process.exit(1);
+    }
+    const outputDir = core.cv.computeOutputDir(job);
+    const doc = await core.generatedDocs.start(jobId, outputDir);
+    docId = doc.id;
+
+    const result = await core.cv.generateBoth(jobId, { theme });
+
+    // Mark generation as complete
+    await core.generatedDocs.complete(
+      docId,
+      result.cv.pdfPath,
+      result.cv.yamlPath,
+      result.coverLetter.pdfPath,
+      result.coverLetter.typPath,
+    );
+
     console.log("✓ CV generated successfully!");
-    console.log(`  Output directory: ${result.outputDir}`);
-    console.log(`  YAML file:        ${result.yamlPath}`);
-    console.log(`  PDF file:         ${result.pdfPath}`);
+    console.log(`  Output directory: ${result.cv.outputDir}`);
+    console.log(`  YAML file:        ${result.cv.yamlPath}`);
+    console.log(`  PDF file:         ${result.cv.pdfPath}`);
+
+    console.log("✓ Cover Letter generated successfully!");
+    console.log(`  Typ file:         ${result.coverLetter.typPath}`);
+    console.log(`  PDF file:         ${result.coverLetter.pdfPath}`);
   } catch (error) {
-    console.error(`✗ Failed to generate CV for job ${jobId}:`, error);
+    const msg = error instanceof Error ? error.message : String(error);
+    console.error(`✗ Failed to generate docs for job ${jobId}:`, error);
+
+    // Mark generation as failed in DB
+    if (docId !== null) {
+      try {
+        await core.generatedDocs.fail(docId, msg);
+      } catch {
+        // Ignore DB errors during error handling
+      }
+    }
+
+    process.exit(1);
+  }
+}
+
+export async function generateFromFile(core: JobSeekerCore, filePath: string, title: string): Promise<void> {
+  try {
+    const { readFileSync } = await import("fs");
+    const rawDetail = readFileSync(filePath, "utf-8");
+    if (!rawDetail.trim()) {
+      console.error("✗ File is empty");
+      process.exit(1);
+    }
+
+    console.log(`Generating CV and Cover Letter from file: ${filePath}`);
+    console.log(`Title: ${title}`);
+
+    const result = await core.cv.generateBothFromRaw(rawDetail, title);
+
+    console.log("✓ CV generated successfully!");
+    console.log(`  Output directory: ${result.cv.outputDir}`);
+    console.log(`  YAML file:        ${result.cv.yamlPath}`);
+    console.log(`  PDF file:         ${result.cv.pdfPath}`);
+
+    console.log("✓ Cover Letter generated successfully!");
+    console.log(`  Typ file:         ${result.coverLetter.typPath}`);
+    console.log(`  PDF file:         ${result.coverLetter.pdfPath}`);
+  } catch (error) {
+    console.error(`✗ Failed to generate from file ${filePath}:`, error);
     process.exit(1);
   }
 }
